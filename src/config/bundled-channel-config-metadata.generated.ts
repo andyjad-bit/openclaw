@@ -9030,6 +9030,66 @@ export const GENERATED_BUNDLED_CHANNEL_CONFIG_METADATA = [
     },
   },
   {
+    pluginId: "octomnom",
+    channelId: "octomnom",
+    label: "Octomnom",
+    description: "Backend-lane participant for live Octomnom realtime sessions.",
+    schema: {
+      $schema: "http://json-schema.org/draft-07/schema#",
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+        },
+        enabled: {
+          type: "boolean",
+        },
+        baseUrl: {
+          type: "string",
+          format: "uri",
+        },
+        bearerToken: {
+          type: "string",
+        },
+        defaultTo: {
+          type: "string",
+        },
+        accounts: {
+          type: "object",
+          propertyNames: {
+            type: "string",
+          },
+          additionalProperties: {
+            type: "object",
+            properties: {
+              name: {
+                type: "string",
+              },
+              enabled: {
+                type: "boolean",
+              },
+              baseUrl: {
+                type: "string",
+                format: "uri",
+              },
+              bearerToken: {
+                type: "string",
+              },
+              defaultTo: {
+                type: "string",
+              },
+            },
+            additionalProperties: false,
+          },
+        },
+        defaultAccount: {
+          type: "string",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     pluginId: "qa-channel",
     channelId: "qa-channel",
     label: "QA Channel",

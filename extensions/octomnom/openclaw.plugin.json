@@ -1,0 +1,9 @@
+{
+  "id": "octomnom",
+  "channels": ["octomnom"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

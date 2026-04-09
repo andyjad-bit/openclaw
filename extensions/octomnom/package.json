@@ -1,0 +1,40 @@
+{
+  "name": "@openclaw/octomnom",
+  "version": "2026.4.9",
+  "private": true,
+  "description": "OpenClaw Octomnom backend-lane channel plugin",
+  "type": "module",
+  "devDependencies": {
+    "@openclaw/plugin-sdk": "workspace:*",
+    "openclaw": "workspace:*"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.4.9"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "channel": {
+      "id": "octomnom",
+      "label": "Octomnom",
+      "selectionLabel": "Octomnom backend lane",
+      "detailLabel": "Octomnom backend lane",
+      "docsPath": "/channels/octomnom",
+      "docsLabel": "octomnom",
+      "blurb": "Backend-lane participant for live Octomnom realtime sessions.",
+      "systemImage": "webhook",
+      "order": 120
+    },
+    "install": {
+      "npmSpec": "@openclaw/octomnom",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.4.9"
+    }
+  }
+}

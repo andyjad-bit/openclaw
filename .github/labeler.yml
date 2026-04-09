@@ -59,6 +59,11 @@
       - any-glob-to-any-file:
           - "extensions/nostr/**"
           - "docs/channels/nostr.md"
+"channel: octomnom":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "extensions/octomnom/**"
+          - "docs/channels/octomnom.md"
 "channel: qqbot":
   - changed-files:
       - any-glob-to-any-file:

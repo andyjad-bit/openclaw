@@ -847,6 +847,15 @@ importers:
         specifier: workspace:*
         version: link:../..
 
+  extensions/octomnom:
+    devDependencies:
+      '@openclaw/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      openclaw:
+        specifier: workspace:*
+        version: link:../..
+
   extensions/nostr:
     dependencies:
       nostr-tools:
