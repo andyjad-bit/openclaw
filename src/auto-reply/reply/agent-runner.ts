@@ -562,7 +562,6 @@ export async function runReplyAgent(params: {
         if (match) {
           intendedProvider = match[1];
           intendedModel = match[2];
-          break;
         }
       }
     }
