@@ -7,7 +7,7 @@ const BACKEND_REQUESTED_ROUTE = "/plugins/octomnom/backend-requested";
 function registerOctomnomBackendRequestRoute(api: OpenClawPluginApi): void {
   api.registerHttpRoute({
     path: BACKEND_REQUESTED_ROUTE,
-    auth: "plugin",
+    auth: "gateway",
     match: "exact",
     replaceExisting: true,
     handler: createOctomnomBackendRequestHandler({
