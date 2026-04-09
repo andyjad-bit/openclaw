@@ -522,8 +522,8 @@ export function normalizeCronJobInput(
         // Object without valid command string — reject
         delete next.preHook;
       }
-    } else if (base.preHook === null) {
-      // Explicit null: allow for patches to clear the hook
+    } else if (base.preHook === null || (!options.applyDefaults && base.preHook === false)) {
+      // Explicit null/false: allow patches to clear the hook
       next.preHook = null;
     } else {
       // Bare string or other primitive — reject silently

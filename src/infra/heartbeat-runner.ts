@@ -756,7 +756,7 @@ export async function runHeartbeatOnce(opts: {
       });
       return { status: "skipped", reason: "aborted" as const };
     }
-    const { runPreHook } = await import("../cron/pre-hook.js");
+    const { runPreHook } = await import("../cron/pre-hook.runtime.js");
     const hookResult = await runPreHook(preHookConfig, opts.abortSignal);
     log.info("heartbeat preHook completed", {
       outcome: hookResult.outcome,

@@ -931,6 +931,11 @@ describe("preHook normalization", () => {
     expect(result?.preHook).toBeNull();
   });
 
+  it("allows false preHook in patch to clear", () => {
+    const result = patchWithPreHook(false);
+    expect(result?.preHook).toBeNull();
+  });
+
   it("drops non-numeric timeoutSeconds", () => {
     const result = createWithPreHook({ command: "check", timeoutSeconds: "fast" });
     expect(result?.preHook).toEqual({ command: "check" });

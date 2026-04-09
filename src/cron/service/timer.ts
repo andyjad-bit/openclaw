@@ -1,6 +1,7 @@
 import { resolveFailoverReasonFromError } from "../../agents/failover-error.js";
 import type { CronConfig, CronRetryOn } from "../../config/types.cron.js";
 import type { HeartbeatRunResult } from "../../infra/heartbeat-wake.js";
+import { removeSystemEventEntries } from "../../infra/system-events.js";
 import { DEFAULT_AGENT_ID } from "../../routing/session-key.js";
 import { normalizeOptionalLowercaseString } from "../../shared/string-coerce.js";
 import {
@@ -1142,7 +1143,7 @@ export async function executeJobCore(
     if (abortSignal?.aborted) {
       return resolveAbortError();
     }
-    const { runPreHook } = await import("../pre-hook.js");
+    const { runPreHook } = await import("../pre-hook.runtime.js");
     const hookResult = await runPreHook(job.preHook, abortSignal);
     state.deps.log.info({
       msg: "cron preHook completed",
@@ -1249,6 +1250,12 @@ async function executeMainSessionCronJob(
       return { status: "ok", summary: text };
     }
     if (heartbeatResult.status === "skipped") {
+      if (heartbeatResult.reason === "preHook-skip" && targetMainSessionKey) {
+        removeSystemEventEntries(
+          targetMainSessionKey,
+          (event) => event.contextKey === `cron:${job.id}` && event.text === text,
+        );
+      }
       return { status: "skipped", error: heartbeatResult.reason, summary: text };
     }
     return { status: "error", error: heartbeatResult.reason, summary: text };

@@ -318,7 +318,7 @@ export const CronJobPatchSchema = Type.Object(
     payload: Type.Optional(CronPayloadPatchSchema),
     delivery: Type.Optional(CronDeliveryPatchSchema),
     failureAlert: Type.Optional(Type.Union([Type.Literal(false), CronFailureAlertSchema])),
-    preHook: Type.Optional(Type.Union([CronPreHookSchema, Type.Null()])),
+    preHook: Type.Optional(Type.Union([Type.Literal(false), CronPreHookSchema, Type.Null()])),
     state: Type.Optional(Type.Partial(CronJobStateSchema)),
   },
   { additionalProperties: false },
