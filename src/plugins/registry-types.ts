@@ -1,3 +1,4 @@
+import type { StreamFn } from "@mariozechner/pi-agent-core";
 import type { ChannelPlugin } from "../channels/plugins/types.js";
 import type { OperatorScope } from "../gateway/method-scopes.js";
 import type { GatewayRequestHandlers } from "../gateway/server-methods/types.js";
@@ -271,6 +272,8 @@ export type PluginRegistry = {
   commands: PluginCommandRegistration[];
   conversationBindingResolvedHandlers: PluginConversationBindingResolvedHandlerRegistration[];
   diagnostics: PluginDiagnostic[];
+  /** Plugin-registered streamFn wrappers applied after provider wrappers. */
+  streamFnWrappers: Array<(streamFn: StreamFn) => StreamFn>;
 };
 
 export type PluginRegistryParams = {

@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { StreamFn } from "@mariozechner/pi-agent-core";
 import type { AnyAgentTool } from "../agents/tools/common.js";
 import type { ChannelPlugin } from "../channels/plugins/types.js";
 import { registerContextEngineForOwner } from "../context-engine/registry.js";
@@ -1180,6 +1181,9 @@ export function createPluginRegistry(registryParams: PluginRegistryParams) {
                   return;
                 }
                 registerMemoryCapability(record.id, capability);
+              },
+              registerStreamFnWrapper: (wrapper: PluginRegistry["streamFnWrappers"][number]) => {
+                registry.streamFnWrappers.push(wrapper);
               },
               registerMemoryPromptSection: (builder) => {
                 if (!hasKind(record.kind, "memory")) {
