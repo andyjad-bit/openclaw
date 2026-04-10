@@ -56,7 +56,7 @@ describe("runPreHook", () => {
   it("returns error when aborted during execution", async () => {
     const ac = new AbortController();
     const resultPromise = runPreHook(
-      { command: 'node -e "setTimeout(() => {}, 60000)"' },
+      { command: 'node -e "setTimeout(() => {}, 60000)"', timeoutSeconds: 5 },
       ac.signal,
     );
     // Abort shortly after spawn
