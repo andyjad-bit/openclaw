@@ -20,6 +20,7 @@ vi.mock("./graph-upload.js", () => {
 
 import {
   buildActivity,
+  buildConversationReference,
   renderReplyPayloadsToMessages,
   sendMSTeamsMessages,
   type MSTeamsAdapter,
@@ -191,11 +192,30 @@ describe("msteams messenger", () => {
       activityId: "activity123",
       user: { id: "user123", name: "User" },
       agent: { id: "bot123", name: "Bot" },
-      conversation: { id: "19:abc@thread.tacv2;messageid=deadbeef" },
+      conversation: {
+        id: "19:abc@thread.tacv2;messageid=deadbeef",
+        conversationType: "channel",
+        tenantId: "tenant-123",
+      },
       channelId: "msteams",
       serviceUrl: "https://service.example.com",
     };
 
+    it("preserves tenant and conversation type when building proactive references", () => {
+      expect(buildConversationReference(baseRef)).toEqual({
+        activityId: "activity123",
+        user: { id: "user123", name: "User" },
+        agent: { id: "bot123", name: "Bot" },
+        conversation: {
+          id: "19:abc@thread.tacv2",
+          conversationType: "channel",
+          tenantId: "tenant-123",
+        },
+        channelId: "msteams",
+        serviceUrl: "https://service.example.com",
+        locale: undefined,
+      });
+    });
     async function sendAndCaptureRevokeFallbackReference(
       conversation: StoredConversationReference["conversation"],
     ) {
