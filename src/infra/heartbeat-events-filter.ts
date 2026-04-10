@@ -32,9 +32,11 @@ export function buildCronEventPrompt(
     );
   }
   return (
-    "A scheduled reminder has been triggered. The reminder content is:\n\n" +
-    eventText +
-    "\n\nPlease relay this reminder to the user in a helpful and friendly way."
+    "A scheduled reminder has been triggered. The cron content is below — follow its " +
+    "instructions exactly. If it lists steps to execute, execute them with the available tools. " +
+    "If it asks you to send a user-facing message, send it. Reply NO_REPLY when done unless " +
+    "the instructions say otherwise.\n\nReminder content:\n\n" +
+    eventText
   );
 }
 

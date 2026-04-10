@@ -11,8 +11,17 @@ describe("heartbeat event prompts", () => {
     {
       name: "builds user-relay cron prompt by default",
       events: ["Cron: rotate logs"],
-      expected: ["Cron: rotate logs", "Please relay this reminder to the user"],
-      unexpected: ["Handle this reminder internally", "Reply HEARTBEAT_OK."],
+      expected: [
+        "Cron: rotate logs",
+        "scheduled reminder has been triggered",
+        "follow its instructions exactly",
+        "execute them with the available tools",
+      ],
+      unexpected: [
+        "Handle this reminder internally",
+        "Reply HEARTBEAT_OK.",
+        "Please relay this reminder to the user",
+      ],
     },
     {
       name: "builds internal-only cron prompt when delivery is disabled",
