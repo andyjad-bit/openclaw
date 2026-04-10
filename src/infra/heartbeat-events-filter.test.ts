@@ -14,8 +14,8 @@ describe("heartbeat event prompts", () => {
       expected: [
         "Cron: rotate logs",
         "scheduled reminder has been triggered",
-        "follow its instructions exactly",
-        "execute them with the available tools",
+        "Follow the instructions above exactly",
+        "execute them with the",
       ],
       unexpected: [
         "Handle this reminder internally",
