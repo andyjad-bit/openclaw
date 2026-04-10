@@ -27,10 +27,8 @@ import {
 import { parseDurationMs } from "../cli/parse-duration.js";
 import { loadConfig } from "../config/config.js";
 import type { OpenClawConfig } from "../config/config.js";
-import { resolveStorePath } from "../config/sessions/paths.js";
-import { loadSessionStore } from "../config/sessions/store.js";
+import { loadSessionStore, resolveStorePath, type SessionEntry } from "../config/sessions.js";
 import { resolveSessionTranscriptFile } from "../config/sessions/transcript.js";
-import type { SessionEntry } from "../config/sessions/types.js";
 import { callGateway } from "../gateway/call.js";
 import { areHeartbeatsEnabled } from "../infra/heartbeat-wake.js";
 import { resolveConversationIdFromTargets } from "../infra/outbound/conversation-id.js";
@@ -46,10 +44,7 @@ import {
   parseAgentSessionKey,
   resolveAgentIdFromSessionKey,
 } from "../routing/session-key.js";
-import {
-  normalizeOptionalLowercaseString,
-  normalizeOptionalString,
-} from "../shared/string-coerce.js";
+import { normalizeOptionalLowercaseString, normalizeOptionalString } from "../shared/string-coerce.js";
 import { createRunningTaskRun } from "../tasks/task-executor.js";
 import {
   deliveryContextFromSession,
@@ -65,6 +60,7 @@ import {
 import { resolveAgentConfig, resolveDefaultAgentId } from "./agent-scope.js";
 import { resolveSandboxRuntimeStatus } from "./sandbox/runtime-status.js";
 import { resolveSpawnedWorkspaceInheritance } from "./spawned-context.js";
+import { resolveSubagentStartupWaitTimeoutMs } from "./subagent-timeouts.js";
 import { resolveInternalSessionKey, resolveMainSessionAlias } from "./tools/sessions-helpers.js";
 
 const log = createSubsystemLogger("agents/acp-spawn");
@@ -122,7 +118,7 @@ type SpawnAcpResultFields = {
 };
 
 type SpawnAcpAcceptedResult = SpawnAcpResultFields & {
-  status: "accepted";
+  status: "accepted" | "forbidden" | "error";
   childSessionKey: string;
   runId: string;
   mode: SpawnAcpMode;
@@ -130,8 +126,8 @@ type SpawnAcpAcceptedResult = SpawnAcpResultFields & {
 
 type SpawnAcpFailedResult = SpawnAcpResultFields & {
   status: "forbidden" | "error";
-  error: string;
-  errorCode: SpawnAcpErrorCode;
+  error?: string;
+  errorCode?: SpawnAcpErrorCode;
 };
 
 export type SpawnAcpResult = SpawnAcpAcceptedResult | SpawnAcpFailedResult;
@@ -249,7 +245,6 @@ function normalizeTelegramConversationIdFallback(params: {
   ) {
     return `${explicitGroupId}:topic:${explicitThreadId}`;
   }
-
   const trimmed = normalizeOptionalString(params.to) ?? "";
   if (!trimmed) {
     return undefined;
@@ -311,7 +306,7 @@ function isHeartbeatEnabledForSessionAgent(params: {
     resolveAgentConfig(params.cfg, requesterAgentId)?.heartbeat?.every ??
     params.cfg.agents?.defaults?.heartbeat?.every ??
     DEFAULT_HEARTBEAT_EVERY;
-  const trimmedEvery = normalizeOptionalString(heartbeatEvery) ?? "";
+  const trimmedEvery = typeof heartbeatEvery === "string" ? heartbeatEvery.trim() : "";
   if (!trimmedEvery) {
     return false;
   }
@@ -357,10 +352,10 @@ function hasSessionLocalHeartbeatRelayRoute(params: {
 
   // Explicit delivery overrides are not session-local and can route updates
   // to unrelated destinations (for example a pinned ops channel).
-  if (normalizeOptionalString(heartbeat?.to)) {
+  if (typeof heartbeat?.to === "string" && heartbeat.to.trim().length > 0) {
     return false;
   }
-  if (normalizeOptionalString(heartbeat?.accountId)) {
+  if (typeof heartbeat?.accountId === "string" && heartbeat.accountId.trim().length > 0) {
     return false;
   }
 
@@ -395,7 +390,7 @@ function resolveTargetAcpAgentId(params: {
 }
 
 function normalizeOptionalAgentId(value: string | undefined | null): string | undefined {
-  const trimmed = normalizeOptionalString(value) ?? "";
+  const trimmed = (value ?? "").trim();
   if (!trimmed) {
     return undefined;
   }
@@ -457,7 +452,7 @@ function resolveRequesterInternalSessionKey(params: {
   requesterSessionKey?: string;
 }): string {
   const { mainKey, alias } = resolveMainSessionAlias(params.cfg);
-  const requesterSessionKey = normalizeOptionalString(params.requesterSessionKey);
+  const requesterSessionKey = params.requesterSessionKey?.trim();
   return requesterSessionKey
     ? resolveInternalSessionKey({
         key: requesterSessionKey,
@@ -499,8 +494,8 @@ async function persistAcpSpawnSessionFileBestEffort(params: {
 function resolveConversationIdForThreadBinding(params: {
   channel?: string;
   to?: string;
-  threadId?: string | number;
   groupId?: string;
+  threadId?: string | number;
 }): string | undefined {
   const channel = normalizeOptionalLowercaseString(params.channel);
   const normalizedChannelId = channel ? normalizeChannelId(channel) : null;
@@ -625,13 +620,13 @@ function prepareAcpThreadBinding(params: {
       error: `Thread bindings do not support ${placementToUse} placement for ${policy.channel}.`,
     };
   }
-  const conversationIdRaw = resolveConversationIdForThreadBinding({
+  const conversationId = resolveConversationIdForThreadBinding({
     channel: policy.channel,
     to: params.to,
     threadId: params.threadId,
     groupId: params.groupId,
   });
-  if (!conversationIdRaw) {
+  if (!conversationId) {
     return {
       ok: false,
       error: `Could not resolve a ${policy.channel} conversation for ACP thread spawn.`,
@@ -644,7 +639,7 @@ function prepareAcpThreadBinding(params: {
       channel: policy.channel,
       accountId: policy.accountId,
       placement: placementToUse,
-      conversationId: conversationIdRaw,
+      conversationId,
     },
   };
 }
@@ -666,7 +661,7 @@ function resolveAcpSpawnRequesterState(params: {
       : false;
   const hasThreadContext =
     typeof params.ctx.agentThreadId === "string"
-      ? Boolean(normalizeOptionalString(params.ctx.agentThreadId))
+      ? params.ctx.agentThreadId.trim().length > 0
       : params.ctx.agentThreadId != null;
   const requesterAgentId = requesterParsedSession?.agentId;
 
@@ -831,7 +826,7 @@ async function bindPreparedAcpThread(params: {
 
   let sessionEntry = params.initializedRuntime.sessionEntry;
   if (params.initializedRuntime.sessionId && params.preparedBinding.placement === "child") {
-    const boundThreadId = normalizeOptionalString(String(binding.conversation.conversationId));
+    const boundThreadId = String(binding.conversation.conversationId).trim() || undefined;
     if (boundThreadId) {
       sessionEntry = await persistAcpSpawnSessionFileBestEffort({
         sessionId: params.initializedRuntime.sessionId,
@@ -920,11 +915,44 @@ function resolveAcpSpawnBootstrapDeliveryPlan(params: {
   };
 }
 
+function createAcpBackgroundTaskRecord(params: {
+  runId: string;
+  requesterSessionKey: string;
+  requesterOrigin: ReturnType<typeof normalizeDeliveryContext>;
+  childSessionKey: string;
+  label?: string;
+  task: string;
+}) {
+  try {
+    createRunningTaskRun({
+      runtime: "acp",
+      sourceId: params.runId,
+      ownerKey: params.requesterSessionKey,
+      scopeKind: "session",
+      requesterOrigin: params.requesterOrigin,
+      childSessionKey: params.childSessionKey,
+      runId: params.runId,
+      label: params.label,
+      task: params.task,
+      preferMetadata: true,
+      deliveryStatus: params.requesterSessionKey ? "pending" : "parent_missing",
+      startedAt: Date.now(),
+    });
+  } catch (error) {
+    log.warn("Failed to create background task for ACP spawn", {
+      sessionKey: params.childSessionKey,
+      runId: params.runId,
+      error,
+    });
+  }
+}
+
 export async function spawnAcpDirect(
   params: SpawnAcpParams,
   ctx: SpawnAcpContext,
 ): Promise<SpawnAcpResult> {
   const cfg = loadConfig();
+  const startupWaitTimeoutMs = resolveSubagentStartupWaitTimeoutMs(cfg);
   const requesterInternalKey = resolveRequesterInternalSessionKey({
     cfg,
     requesterSessionKey: ctx.agentSessionKey,
@@ -946,7 +974,7 @@ export async function spawnAcpDirect(
     });
   }
 
-  let requestThreadBinding = params.thread === true;
+  const requestThreadBinding = params.thread === true;
   const runtimePolicyError = resolveAcpSpawnRuntimePolicyError({
     cfg,
     requesterSessionKey: ctx.agentSessionKey,
@@ -1059,7 +1087,7 @@ export async function spawnAcpDirect(
         spawnedBy: requesterInternalKey,
         ...(params.label ? { label: params.label } : {}),
       },
-      timeoutMs: 10_000,
+      timeoutMs: startupWaitTimeoutMs,
     });
     sessionCreated = true;
     const initializedSession = await initializeAcpSpawnRuntime({
@@ -1153,11 +1181,10 @@ export async function spawnAcpDirect(
         deliver: deliveryPlan.useInlineDelivery,
         label: params.label || undefined,
       },
-      timeoutMs: 10_000,
+      timeoutMs: startupWaitTimeoutMs,
     });
-    const responseRunId = normalizeOptionalString(response?.runId);
-    if (responseRunId) {
-      childRunId = responseRunId;
+    if (typeof response?.runId === "string" && response.runId.trim()) {
+      childRunId = response.runId.trim();
     }
   } catch (err) {
     parentRelay?.dispose();
@@ -1190,28 +1217,14 @@ export async function spawnAcpDirect(
       });
     }
     parentRelay?.notifyStarted();
-    try {
-      createRunningTaskRun({
-        runtime: "acp",
-        sourceId: childRunId,
-        ownerKey: requesterInternalKey,
-        scopeKind: "session",
-        requesterOrigin: requesterState.origin,
-        childSessionKey: sessionKey,
-        runId: childRunId,
-        label: params.label,
-        task: params.task,
-        preferMetadata: true,
-        deliveryStatus: requesterInternalKey ? "pending" : "parent_missing",
-        startedAt: Date.now(),
-      });
-    } catch (error) {
-      log.warn("Failed to create background task for ACP spawn", {
-        sessionKey,
-        runId: childRunId,
-        error,
-      });
-    }
+    createAcpBackgroundTaskRecord({
+      runId: childRunId,
+      requesterSessionKey: requesterInternalKey,
+      requesterOrigin: requesterState.origin,
+      childSessionKey: sessionKey,
+      label: params.label,
+      task: params.task,
+    });
     return {
       status: "accepted",
       childSessionKey: sessionKey,
@@ -1222,28 +1235,14 @@ export async function spawnAcpDirect(
     };
   }
 
-  try {
-    createRunningTaskRun({
-      runtime: "acp",
-      sourceId: childRunId,
-      ownerKey: requesterInternalKey,
-      scopeKind: "session",
-      requesterOrigin: requesterState.origin,
-      childSessionKey: sessionKey,
-      runId: childRunId,
-      label: params.label,
-      task: params.task,
-      preferMetadata: true,
-      deliveryStatus: requesterInternalKey ? "pending" : "parent_missing",
-      startedAt: Date.now(),
-    });
-  } catch (error) {
-    log.warn("Failed to create background task for ACP spawn", {
-      sessionKey,
-      runId: childRunId,
-      error,
-    });
-  }
+  createAcpBackgroundTaskRecord({
+    runId: childRunId,
+    requesterSessionKey: requesterInternalKey,
+    requesterOrigin: requesterState.origin,
+    childSessionKey: sessionKey,
+    label: params.label,
+    task: params.task,
+  });
 
   return {
     status: "accepted",

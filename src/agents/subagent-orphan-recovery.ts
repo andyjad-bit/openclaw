@@ -23,6 +23,7 @@ import { readSessionMessages } from "../gateway/session-utils.fs.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { replaceSubagentRunAfterSteer } from "./subagent-registry-runtime.js";
 import type { SubagentRunRecord } from "./subagent-registry.types.js";
+import { resolveSubagentStartupWaitTimeoutMs } from "./subagent-timeouts.js";
 
 const log = createSubsystemLogger("subagent-orphan-recovery");
 
@@ -102,6 +103,7 @@ async function resumeOrphanedSession(params: {
   }
 
   try {
+    const startupWaitTimeoutMs = resolveSubagentStartupWaitTimeoutMs(loadConfig());
     const result = await callGateway<{ runId: string }>({
       method: "agent",
       params: {
@@ -111,7 +113,7 @@ async function resumeOrphanedSession(params: {
         deliver: false,
         lane: "subagent",
       },
-      timeoutMs: 10_000,
+      timeoutMs: startupWaitTimeoutMs,
     });
     const remapped = replaceSubagentRunAfterSteer({
       previousRunId: params.originalRunId,
@@ -187,8 +189,6 @@ export async function recoverOrphanedSubagentSessions(params: {
           continue;
         }
 
-        // Restart-aborted subagents can be marked ended with a timeout outcome
-        // before the gateway comes back up to resume them.
         if (
           typeof runRecord.endedAt === "number" &&
           runRecord.endedAt > 0 &&

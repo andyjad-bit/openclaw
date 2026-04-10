@@ -66,9 +66,14 @@ vi.mock("../config/sessions.js", () => {
 const announceSpy = vi.fn(async (_params: unknown) => true);
 const runSubagentEndedHookMock = vi.fn(async (_event?: unknown, _ctx?: unknown) => {});
 const emitSessionLifecycleEventMock = vi.fn();
+const ensureRuntimePluginsLoadedMock = vi.fn();
 vi.mock("./subagent-announce.js", () => ({
   captureSubagentCompletionReply: vi.fn(async () => undefined),
   runSubagentAnnounceFlow: announceSpy,
+}));
+
+vi.mock("./runtime-plugins.js", () => ({
+  ensureRuntimePluginsLoaded: ensureRuntimePluginsLoadedMock,
 }));
 
 vi.mock("../browser-lifecycle-cleanup.js", () => ({
@@ -107,6 +112,7 @@ describe("subagent registry steer restarts", () => {
 
   beforeEach(() => {
     lifecycleHandler = undefined;
+    ensureRuntimePluginsLoadedMock.mockReset();
     mod.resetSubagentRegistryForTests({ persist: false });
   });
 
@@ -581,6 +587,50 @@ describe("subagent registry steer restarts", () => {
         },
       );
     });
+  });
+
+  it("skips killed cleanup hooks when runtime plugin loading fails", async () => {
+    const childSessionKey = "agent:main:subagent:killed-plugin-load-error";
+
+    registerRun({
+      runId: "run-killed-plugin-load-error",
+      childSessionKey,
+      task: "kill me with plugin failure",
+    });
+
+    ensureRuntimePluginsLoadedMock.mockImplementationOnce(() => {
+      throw new Error("plugin registry failed");
+    });
+
+    expect(
+      mod.markSubagentRunTerminated({
+        childSessionKey,
+        reason: "manual kill",
+      }),
+    ).toBe(1);
+
+    expect(runSubagentEndedHookMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetSessionKey: childSessionKey,
+        reason: "subagent-killed",
+        runId: "run-killed-plugin-load-error",
+      }),
+      expect.anything(),
+    );
+
+    await flushAnnounce();
+    expect(runSubagentEndedHookMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetSessionKey: childSessionKey,
+        reason: "subagent-killed",
+        runId: "run-killed-plugin-load-error",
+      }),
+      expect.anything(),
+    );
+
+    const run = listMainRuns()[0];
+    expect(run?.cleanupHandled).toBe(true);
+    expect(typeof run?.cleanupCompletedAt).toBe("number");
   });
 
   it("treats a child session as inactive when only a stale older row is still unended", async () => {
