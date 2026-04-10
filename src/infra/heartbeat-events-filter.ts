@@ -1,4 +1,4 @@
-import { HEARTBEAT_TOKEN } from "../auto-reply/tokens.js";
+import { HEARTBEAT_TOKEN, SILENT_REPLY_TOKEN } from "../auto-reply/tokens.js";
 import { normalizeLowercaseStringOrEmpty } from "../shared/string-coerce.js";
 
 // Build a dynamic prompt for cron events by embedding the actual event content.
@@ -34,7 +34,7 @@ export function buildCronEventPrompt(
   return (
     "A scheduled reminder has been triggered. The cron content is below — follow its " +
     "instructions exactly. If it lists steps to execute, execute them with the available tools. " +
-    "If it asks you to send a user-facing message, send it. Reply NO_REPLY when done unless " +
+    `If it asks you to send a user-facing message, send it. Reply ${SILENT_REPLY_TOKEN} when done unless ` +
     "the instructions say otherwise.\n\nReminder content:\n\n" +
     eventText
   );

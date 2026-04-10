@@ -9,7 +9,7 @@ import {
 describe("heartbeat event prompts", () => {
   it.each([
     {
-      name: "builds user-relay cron prompt by default",
+      name: "builds neutral execution cron prompt by default",
       events: ["Cron: rotate logs"],
       expected: [
         "Cron: rotate logs",
