@@ -63,7 +63,7 @@ export type CronServiceDeps = {
   enqueueSystemEvent: (
     text: string,
     opts?: { agentId?: string; sessionKey?: string; contextKey?: string },
-  ) => void;
+  ) => string | void;
   requestHeartbeatNow: (opts?: { reason?: string; agentId?: string; sessionKey?: string }) => void;
   runHeartbeatOnce?: (opts?: {
     reason?: string;

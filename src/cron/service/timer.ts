@@ -1191,7 +1191,7 @@ async function executeMainSessionCronJob(
     };
   }
   const targetMainSessionKey = job.sessionKey;
-  state.deps.enqueueSystemEvent(text, {
+  const resolvedSessionKey = state.deps.enqueueSystemEvent(text, {
     agentId: job.agentId,
     sessionKey: targetMainSessionKey,
     contextKey: `cron:${job.id}`,
@@ -1249,13 +1249,24 @@ async function executeMainSessionCronJob(
     if (heartbeatResult.status === "ran") {
       return { status: "ok", summary: text };
     }
-    if (heartbeatResult.status === "skipped") {
-      if (heartbeatResult.reason === "preHook-skip" && targetMainSessionKey) {
+    // Clean up the queued cron event when the heartbeat was blocked by preHook
+    // (skip or error). Use the canonical session key returned by enqueueSystemEvent
+    // so alias-based keys match the stored event.
+    const cleanupKey = resolvedSessionKey ?? targetMainSessionKey;
+    if (cleanupKey) {
+      const isPreHookBlocked =
+        (heartbeatResult.status === "skipped" && heartbeatResult.reason === "preHook-skip") ||
+        (heartbeatResult.status === "failed" &&
+          typeof heartbeatResult.reason === "string" &&
+          heartbeatResult.reason.startsWith("preHook"));
+      if (isPreHookBlocked) {
         removeSystemEventEntries(
-          targetMainSessionKey,
+          cleanupKey,
           (event) => event.contextKey === `cron:${job.id}` && event.text === text,
         );
       }
+    }
+    if (heartbeatResult.status === "skipped") {
       return { status: "skipped", error: heartbeatResult.reason, summary: text };
     }
     return { status: "error", error: heartbeatResult.reason, summary: text };
