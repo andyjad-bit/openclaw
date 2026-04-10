@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMockServerResponse } from "../../../test/helpers/plugins/mock-http-response.js";
 import { setOctomnomRuntime } from "./runtime.js";
 import { createOctomnomBackendRequestHandler } from "./http.js";
+import { formatOctomnomTarget, resolveOctomnomReplyTarget } from "./target.js";
 
 type MockIncomingMessage = IncomingMessage & {
   destroyed?: boolean;
@@ -34,7 +35,9 @@ function createJsonRequest(body: unknown): MockIncomingMessage {
   return req;
 }
 
-function createMockRuntime(): PluginRuntime {
+function createMockRuntime(params?: {
+  onDispatch?: (ctx: Record<string, unknown>) => void;
+}): PluginRuntime {
   const sessionUpdatedAt = new Map<string, number>();
   return {
     channel: {
@@ -85,6 +88,7 @@ function createMockRuntime(): PluginRuntime {
           ctx: { BodyForAgent?: string; Body?: string };
           dispatcherOptions: { deliver: (payload: { text: string }) => Promise<void> };
         }) {
+          params?.onDispatch?.(ctx as Record<string, unknown>);
           expect(ctx.BodyForAgent).toContain("help the realtime agent answer");
           expect(ctx.BodyForAgent).toContain("User said hello");
           await dispatcherOptions.deliver({
@@ -149,6 +153,85 @@ describe("Octomnom backend.requested ingress", () => {
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
       method: "POST",
       body: JSON.stringify({ text: "OpenClaw backend context" }),
+    });
+
+    vi.unstubAllGlobals();
+  });
+
+  it("uses the per-event reply target override when provided", async () => {
+    let capturedOriginatingTo: string | undefined;
+
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          session_id: "session-123",
+          enqueued_chars: 24,
+          delivery: "api_backend_completer",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    setOctomnomRuntime(
+      createMockRuntime({
+        onDispatch: (ctx) => {
+          capturedOriginatingTo =
+            typeof ctx.OriginatingTo === "string" ? ctx.OriginatingTo : undefined;
+        },
+      }),
+    );
+
+    const handler = createOctomnomBackendRequestHandler({
+      cfg: {
+        channels: {
+          octomnom: {
+            baseUrl: "http://127.0.0.1:8011",
+          },
+        },
+      },
+    });
+    const req = createJsonRequest({
+      type: "backend.requested",
+      version: 1,
+      session_id: "session-123",
+      turn_id: "turn-override",
+      request: "help the realtime agent answer",
+      user_transcript: "User said hello",
+      reply_target: {
+        base_url: "http://127.0.0.1:19091",
+        bearer_token: "sample-token",
+      },
+      context: {
+        spawn_transcript: "spawn note",
+        backend_conversation: [],
+      },
+    });
+    const res = createMockServerResponse();
+
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(202);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:19091/api/v0/sessions/session-123/backend_messages",
+    );
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      headers: {
+        Authorization: "Bearer sample-token",
+      },
+      body: JSON.stringify({ text: "OpenClaw backend context" }),
+    });
+    expect(capturedOriginatingTo).toBeDefined();
+    expect(formatOctomnomTarget(capturedOriginatingTo!)).toBe("session-123");
+    expect(resolveOctomnomReplyTarget(capturedOriginatingTo!)).toEqual({
+      baseUrl: "http://127.0.0.1:19091",
+      bearerToken: "sample-token",
     });
 
     vi.unstubAllGlobals();

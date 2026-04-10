@@ -4,6 +4,7 @@ import { resolveOctomnomAccount } from "./accounts.js";
 import { formatBackendRequestedPrompt, type OctomnomBackendRequestedEvent } from "./events.js";
 import { getOctomnomRuntime } from "./runtime.js";
 import { sendOctomnomChannelText } from "./outbound.js";
+import { encodeOctomnomReplyTarget } from "./target.js";
 import type { CoreConfig } from "./types.js";
 
 const CHANNEL_ID = "octomnom" as const;
@@ -19,6 +20,13 @@ export async function handleOctomnomBackendRequested(params: {
   const event = params.event;
   const sessionId = event.session_id;
   const timestamp = Date.now();
+  const outboundTarget = event.reply_target
+    ? encodeOctomnomReplyTarget({
+        sessionId,
+        baseUrl: event.reply_target.base_url,
+        bearerToken: event.reply_target.bearer_token,
+      })
+    : sessionId;
 
   const route = runtime.channel.routing.resolveAgentRoute({
     cfg: params.cfg as OpenClawConfig,
@@ -65,7 +73,7 @@ export async function handleOctomnomBackendRequested(params: {
     MessageSidFull: event.turn_id,
     Timestamp: timestamp,
     OriginatingChannel: CHANNEL_ID,
-    OriginatingTo: sessionId,
+    OriginatingTo: outboundTarget,
     CommandAuthorized: true,
   });
 
@@ -88,7 +96,7 @@ export async function handleOctomnomBackendRequested(params: {
       await sendOctomnomChannelText({
         cfg: params.cfg,
         accountId: account.accountId,
-        to: sessionId,
+        to: outboundTarget,
         text,
       });
     },

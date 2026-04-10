@@ -19,6 +19,13 @@ export const OctomnomBackendRequestedEventSchema = z
     turn_id: z.string().trim().min(1),
     request: z.string().trim().min(1),
     user_transcript: z.string().optional().default(""),
+    reply_target: z
+      .object({
+        base_url: z.string().trim().min(1),
+        bearer_token: z.string().trim().min(1).optional(),
+      })
+      .strict()
+      .optional(),
     context: z
       .object({
         spawn_transcript: z.string().optional().default(""),
