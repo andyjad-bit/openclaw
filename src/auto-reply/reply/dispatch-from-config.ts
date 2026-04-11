@@ -551,7 +551,7 @@ export async function dispatchReplyFromConfig(params: {
       } satisfies ReplyPayload;
       let queuedFinal = false;
       let routedFinalCount = 0;
-      if (shouldRouteToOriginating && originatingChannel && originatingTo) {
+      if (shouldRouteToOriginating && originatingChannel && originatingTo && routeReplyRuntime) {
         const result = await routeReplyRuntime.routeReply({
           payload,
           channel: originatingChannel,
@@ -612,7 +612,7 @@ export async function dispatchReplyFromConfig(params: {
         inboundAudio,
         ttsAuto: sessionTtsAuto,
       });
-      if (shouldRouteToOriginating && originatingChannel && originatingTo) {
+      if (shouldRouteToOriginating && originatingChannel && originatingTo && routeReplyRuntime) {
         const result = await routeReplyRuntime.routeReply({
           payload: ttsPayload,
           channel: originatingChannel,
