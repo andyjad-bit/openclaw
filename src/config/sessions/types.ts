@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { Skill } from "@mariozechner/pi-coding-agent";
 import type { ChatType } from "../../channels/chat-type.js";
-import type { ChannelId } from "../../channels/plugins/types.public.js";
+import type { ChannelId } from "../../channels/plugins/types.js";
 import { normalizeOptionalString } from "../../shared/string-coerce.js";
 import type { DeliveryContext } from "../../utils/delivery-context.js";
 import type { TtsAutoMode } from "../types.tts.js";
@@ -103,11 +103,6 @@ export type SessionCompactionCheckpoint = {
   postCompaction: SessionCompactionTranscriptReference;
 };
 
-export type SessionPluginDebugEntry = {
-  pluginId: string;
-  lines: string[];
-};
-
 export type SessionEntry = {
   /**
    * Last delivered heartbeat payload (used to suppress duplicate heartbeat notifications).
@@ -116,12 +111,6 @@ export type SessionEntry = {
   lastHeartbeatText?: string;
   /** Timestamp (ms) when lastHeartbeatText was delivered. */
   lastHeartbeatSentAt?: number;
-  /**
-   * Base session key for heartbeat-created isolated sessions.
-   * When present, `<base>:heartbeat` is a synthetic isolated session rather than
-   * a real user/session-scoped key that merely happens to end with `:heartbeat`.
-   */
-  heartbeatIsolatedBaseSessionKey?: string;
   /** Heartbeat task state (task name -> last run timestamp ms). */
   heartbeatTaskState?: Record<string, number>;
   sessionId: string;
@@ -225,6 +214,14 @@ export type SessionEntry = {
   fallbackNoticeSelectedModel?: string;
   fallbackNoticeActiveModel?: string;
   fallbackNoticeReason?: string;
+  /**
+   * Model cooldown circuit breaker expiry timestamp (ms).
+   * When all credentials return model_cooldown with a long reset_seconds,
+   * this field stores the expiry time to prevent infinite retry loops.
+   * Set when soonestCooldownExpiry exceeds the configured threshold.
+   * Cleared when the cooldown expires or a run succeeds.
+   */
+  modelCooldownUntil?: number;
   contextTokens?: number;
   compactionCount?: number;
   compactionCheckpoints?: SessionCompactionCheckpoint[];
@@ -249,27 +246,8 @@ export type SessionEntry = {
   lastThreadId?: string | number;
   skillsSnapshot?: SessionSkillSnapshot;
   systemPromptReport?: SessionSystemPromptReport;
-  /**
-   * Generic plugin-owned runtime debug entries shown in verbose status surfaces.
-   * Each plugin owns and may overwrite only its own entry between turns.
-   */
-  pluginDebugEntries?: SessionPluginDebugEntry[];
   acp?: SessionAcpMeta;
 };
-
-export function resolveSessionPluginDebugLines(
-  entry: Pick<SessionEntry, "pluginDebugEntries"> | undefined,
-): string[] {
-  return Array.isArray(entry?.pluginDebugEntries)
-    ? entry.pluginDebugEntries.flatMap((pluginEntry) =>
-        Array.isArray(pluginEntry?.lines)
-          ? pluginEntry.lines.filter(
-              (line): line is string => typeof line === "string" && line.trim().length > 0,
-            )
-          : [],
-      )
-    : [];
-}
 
 export function normalizeSessionRuntimeModelFields(entry: SessionEntry): SessionEntry {
   const normalizedModel = normalizeOptionalString(entry.model);
