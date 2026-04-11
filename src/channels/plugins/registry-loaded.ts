@@ -31,6 +31,24 @@ const EMPTY_CHANNEL_PLUGIN_CACHE: CachedChannelPlugins = {
 
 let cachedChannelPlugins = EMPTY_CHANNEL_PLUGIN_CACHE;
 
+function coerceLoadedChannelPlugin(plugin: unknown): LoadedChannelPlugin | null {
+  if (!plugin || typeof plugin !== "object") {
+    return null;
+  }
+
+  const p = plugin as Partial<LoadedChannelPlugin>;
+  const id = normalizeOptionalString(p.id) ?? "";
+  if (!id) {
+    return null;
+  }
+
+  return {
+    ...p,
+    id,
+    meta: p.meta ?? {},
+  };
+}
+
 function dedupeChannels(channels: LoadedChannelPlugin[]): LoadedChannelPlugin[] {
   const seen = new Set<string>();
   const resolved: LoadedChannelPlugin[] = [];
@@ -57,7 +75,10 @@ function resolveCachedChannelPlugins(): CachedChannelPlugins {
   if (registry && Array.isArray(registry.channels)) {
     for (const entry of registry.channels) {
       if (entry?.plugin) {
-        channelPlugins.push(entry.plugin);
+        const coerced = coerceLoadedChannelPlugin(entry.plugin);
+        if (coerced) {
+          channelPlugins.push(coerced);
+        }
       }
     }
   }
