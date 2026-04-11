@@ -202,6 +202,17 @@ beforeEach(() => {
           },
         },
       },
+      {
+        pluginId: "slack",
+        source: "test",
+        plugin: {
+          ...createChannelTestPluginBase({
+            id: "slack",
+            label: "Slack",
+            capabilities: { nativeCommands: true, chatTypes: ["direct", "group"] },
+          }),
+        },
+      },
     ]),
   );
 });
@@ -279,7 +290,7 @@ describe("registerPluginCommand", () => {
       { provider: undefined, expectedNames: ["talkvoice"] },
       { provider: "discord", expectedNames: ["discordvoice"] },
       { provider: "telegram", expectedNames: ["talkvoice"] },
-      { provider: "slack", expectedNames: [] },
+      { provider: "slack", expectedNames: ["talkvoice"] },
     ]);
   });
 
