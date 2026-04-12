@@ -217,7 +217,7 @@ export function stripMentions(
     ? ((getLoadedChannelPluginById(providerId) as ChannelPlugin | undefined)?.mentions ??
         // Fall back to non-loaded registry reads when the loaded registry isn't initialized
         // (common in isolated/unit tests and some early-runtime paths).
-        (getChannelPlugin(providerId)?.mentions as ChannelPlugin["mentions"] | undefined))
+        getChannelPlugin(providerId)?.mentions)
     : undefined;
   const configRegexes = compileMentionPatternsCached({
     patterns: normalizeMentionPatterns(resolveMentionPatterns(cfg, agentId)),

@@ -58,22 +58,21 @@ function buildManagedResponse(response: Response, release: () => Promise<void>):
 
 function resolveModelRequestPolicy(model: Model<Api>) {
   const debugProxy = resolveDebugProxySettings();
-  const debugProxyUrl = debugProxy.proxyUrl;
-  const allowExplicitDebugProxy =
-    debugProxy.enabled &&
-    debugProxyUrl &&
-    (() => {
-      try {
-        return new URL(model.baseUrl).protocol === "https:";
-      } catch {
-        return false;
+  let explicitDebugProxyUrl: string | undefined;
+  if (debugProxy.enabled && debugProxy.proxyUrl) {
+    try {
+      if (new URL(model.baseUrl).protocol === "https:") {
+        explicitDebugProxyUrl = debugProxy.proxyUrl;
       }
-    })();
+    } catch {
+      // Non-URL provider base URLs cannot use the debug proxy override safely.
+    }
+  }
   const request = mergeModelProviderRequestOverrides(getModelProviderRequestTransport(model), {
-    proxy: allowExplicitDebugProxy
+    proxy: explicitDebugProxyUrl
       ? {
           mode: "explicit-proxy",
-          url: debugProxyUrl,
+          url: explicitDebugProxyUrl,
         }
       : undefined,
   });
