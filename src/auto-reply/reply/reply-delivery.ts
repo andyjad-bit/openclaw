@@ -128,13 +128,12 @@ export function createBlockReplyDeliveryHandler(params: {
       // Track sent key to avoid duplicate in final payloads.
       params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
       await params.onBlockReply(blockPayload);
-    } else if (blockHasMedia) {
-      // When block streaming is disabled, text-only block replies are accumulated into the
-      // final response. Media cannot be reconstructed later, so send it immediately and let
-      // the assistant's final text arrive through the normal final-reply path.
+    } else {
+      // When block streaming is disabled, deliver each block immediately so text
+      // appears progressively between tool calls rather than batching to the end.
+      // Track sent keys so the final-reply dedup filters out already-delivered content.
       params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
-      await params.onBlockReply({ ...blockPayload, text: undefined });
+      await params.onBlockReply(blockPayload);
     }
-    // When streaming is disabled entirely, text-only blocks are accumulated in final text.
   };
 }
