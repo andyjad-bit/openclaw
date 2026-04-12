@@ -64,6 +64,24 @@ If another tool call would likely improve correctness or completeness, keep goin
 Multi-part requests stay incomplete until every requested item is handled or clearly marked blocked.
 Before the final answer, quickly verify correctness, coverage, formatting, and obvious side effects.`;
 
+export const OPENAI_FRIENDLY_PROMPT_OVERLAY_NO_TOOLS = OPENAI_FRIENDLY_PROMPT_OVERLAY.replace(
+  "Prefer the first real tool step over more narration.",
+  "Prefer the first real step over more narration.",
+)
+  .replace(
+    "Use your existing tools and capabilities, orient yourself, and be proactive. Think big picture.",
+    "Use your existing context and judgment, orient yourself, and be proactive. Think big picture.",
+  )
+  .replace(
+    "If HEARTBEAT.md gives you concrete work, read it carefully and execute the spirit of what it asks, not just the literal words, using your best judgment.",
+    "If HEARTBEAT.md gives you concrete work, follow it carefully and execute the spirit of what it asks, not just the literal words, using your best judgment.",
+  );
+
+export const OPENAI_GPT5_EXECUTION_BIAS_NO_TOOLS = OPENAI_GPT5_EXECUTION_BIAS.replace(
+  "If another tool call would likely improve correctness or completeness, keep going instead of stopping at partial progress.",
+  "If another step would likely improve correctness or completeness, keep going instead of stopping at partial progress.",
+);
+
 export type OpenAIPromptOverlayMode = "friendly" | "off";
 
 export function resolveOpenAIPromptOverlayMode(
@@ -88,6 +106,7 @@ export function resolveOpenAISystemPromptContribution(params: {
   mode: OpenAIPromptOverlayMode;
   modelProviderId?: string;
   modelId?: string;
+  toolNames?: string[];
 }) {
   if (
     !shouldApplyOpenAIPromptOverlay({
@@ -97,11 +116,20 @@ export function resolveOpenAISystemPromptContribution(params: {
   ) {
     return undefined;
   }
+  const hasExplicitEmptyToolList = Array.isArray(params.toolNames) && params.toolNames.length === 0;
   return {
     stablePrefix: OPENAI_GPT5_OUTPUT_CONTRACT,
     sectionOverrides: {
-      execution_bias: OPENAI_GPT5_EXECUTION_BIAS,
-      ...(params.mode === "friendly" ? { interaction_style: OPENAI_FRIENDLY_PROMPT_OVERLAY } : {}),
+      execution_bias: hasExplicitEmptyToolList
+        ? OPENAI_GPT5_EXECUTION_BIAS_NO_TOOLS
+        : OPENAI_GPT5_EXECUTION_BIAS,
+      ...(params.mode === "friendly"
+        ? {
+            interaction_style: hasExplicitEmptyToolList
+              ? OPENAI_FRIENDLY_PROMPT_OVERLAY_NO_TOOLS
+              : OPENAI_FRIENDLY_PROMPT_OVERLAY,
+          }
+        : {}),
     },
   };
 }

@@ -1,7 +1,10 @@
+import { resolveAgentMainSessionKey, resolveMainSessionKey } from "../../config/sessions.js";
+import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import {
   createMcpLoopbackServerConfig,
   getActiveMcpLoopbackRuntime,
 } from "../../gateway/mcp-http.loopback-runtime.js";
+import { resolveGatewayScopedTools } from "../../gateway/tool-resolution.js";
 import { resolveSessionAgentIds } from "../agent-scope.js";
 import {
   buildBootstrapInjectionStats,
@@ -26,9 +29,15 @@ import { applyPluginTextReplacements } from "../plugin-text-transforms.js";
 import { resolveSkillsPromptForRun } from "../skills.js";
 import { resolveSystemPromptOverride } from "../system-prompt-override.js";
 import { buildSystemPromptReport } from "../system-prompt-report.js";
+import { CLI_BUNDLED_PROMPT_TOOL_NAMES, CLI_NATIVE_PROMPT_TOOL_NAMES } from "../tool-catalog.js";
 import { redactRunIdentifier, resolveRunWorkspaceDir } from "../workspace-run.js";
 import { prepareCliBundleMcpConfig } from "./bundle-mcp.js";
-import { buildSystemPrompt, normalizeCliModel } from "./helpers.js";
+import {
+  buildCliSystemPromptReportToolsFromPrompt,
+  buildSystemPrompt,
+  normalizeCliModel,
+  resolveCliSystemPromptToolNames,
+} from "./helpers.js";
 import { cliBackendLog } from "./log.js";
 import type { PreparedCliRunContext, RunCliAgentParams } from "./types.js";
 
@@ -37,6 +46,7 @@ const prepareDeps = {
   resolveBootstrapContextForRun: resolveBootstrapContextForRunImpl,
   getActiveMcpLoopbackRuntime,
   createMcpLoopbackServerConfig,
+  resolveGatewayScopedTools,
   resolveOpenClawDocsPath: async (
     params: Parameters<typeof import("../docs-path.js").resolveOpenClawDocsPath>[0],
   ) => (await import("../docs-path.js")).resolveOpenClawDocsPath(params),
@@ -44,6 +54,46 @@ const prepareDeps = {
 
 export function setCliRunnerPrepareTestDeps(overrides: Partial<typeof prepareDeps>): void {
   Object.assign(prepareDeps, overrides);
+}
+
+function resolveCliPromptToolNames(params: {
+  config?: OpenClawConfig;
+  sessionKey?: string;
+  agentId?: string;
+  messageProvider?: string;
+  accountId?: string;
+  senderIsOwner?: boolean;
+  bundleMcp: boolean;
+}): string[] {
+  if (!params.bundleMcp) {
+    return [...CLI_NATIVE_PROMPT_TOOL_NAMES];
+  }
+  if (!params.config) {
+    return [...CLI_BUNDLED_PROMPT_TOOL_NAMES];
+  }
+  const sessionKey =
+    params.sessionKey?.trim() ||
+    (params.agentId
+      ? resolveAgentMainSessionKey({
+          cfg: params.config,
+          agentId: params.agentId,
+        })
+      : resolveMainSessionKey(params.config));
+  const loopbackToolNames = prepareDeps
+    .resolveGatewayScopedTools({
+      cfg: params.config,
+      sessionKey,
+      messageProvider: params.messageProvider,
+      accountId: params.accountId,
+      senderIsOwner: params.senderIsOwner,
+      surface: "loopback",
+      excludeToolNames: CLI_NATIVE_PROMPT_TOOL_NAMES,
+    })
+    .tools.map((tool) => tool.name);
+  return resolveCliSystemPromptToolNames({
+    tools: [],
+    fallbackToolNames: [...CLI_NATIVE_PROMPT_TOOL_NAMES, ...loopbackToolNames],
+  });
 }
 
 export async function prepareCliRunContext(
@@ -159,6 +209,15 @@ export async function prepareCliRunContext(
     agentId: sessionAgentId,
     defaultAgentId,
   });
+  const promptToolNames = resolveCliPromptToolNames({
+    config: params.config,
+    sessionKey: params.sessionKey,
+    agentId: sessionAgentId,
+    messageProvider: params.messageProvider,
+    accountId: params.agentAccountId,
+    senderIsOwner: params.senderIsOwner,
+    bundleMcp: backendResolved.bundleMcp,
+  });
   const docsPath = await prepareDeps.resolveOpenClawDocsPath({
     workspaceDir,
     argv1: process.argv[1],
@@ -186,6 +245,8 @@ export async function prepareCliRunContext(
       docsPath: docsPath ?? undefined,
       skillsPrompt,
       tools: [],
+      toolNames: promptToolNames,
+      bundleMcp: backendResolved.bundleMcp,
       contextFiles,
       modelDisplay,
       agentId: sessionAgentId,
@@ -204,6 +265,10 @@ export async function prepareCliRunContext(
     transformedSystemPrompt,
     backendResolved.textTransforms?.input,
   );
+  const reportTools = buildCliSystemPromptReportToolsFromPrompt({
+    tools: [],
+    systemPrompt,
+  });
   const systemPromptReport = buildSystemPromptReport({
     source: "run",
     generatedAt: Date.now(),
@@ -224,7 +289,7 @@ export async function prepareCliRunContext(
     bootstrapFiles,
     injectedFiles: contextFiles,
     skillsPrompt,
-    tools: [],
+    tools: reportTools,
   });
 
   return {

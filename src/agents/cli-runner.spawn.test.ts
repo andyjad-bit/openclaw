@@ -16,8 +16,9 @@ import {
 } from "./cli-runner.test-support.js";
 import { buildCliEnvAuthLog, executePreparedCliRun } from "./cli-runner/execute.js";
 import { buildSystemPrompt } from "./cli-runner/helpers.js";
-import { setCliRunnerPrepareTestDeps } from "./cli-runner/prepare.js";
+import { prepareCliRunContext, setCliRunnerPrepareTestDeps } from "./cli-runner/prepare.js";
 import type { PreparedCliRunContext } from "./cli-runner/types.js";
+import { CLI_BUNDLED_PROMPT_TOOL_NAMES } from "./tool-catalog.js";
 
 beforeEach(() => {
   resetAgentEventsForTest();
@@ -182,6 +183,132 @@ describe("runCliAgent spawn path", () => {
     expect(systemPrompt).toContain("## Skills (mandatory)");
     expect(systemPrompt).toContain("<name>weather</name>");
     expect(systemPrompt).toContain("/tmp/skills/weather/SKILL.md");
+  });
+
+  it("uses the bundled CLI fallback tool inventory when no AgentTool inventory is provided", () => {
+    const systemPrompt = buildSystemPrompt({
+      workspaceDir: "/tmp",
+      modelDisplay: "claude-cli/sonnet",
+      tools: [],
+      bundleMcp: true,
+    });
+
+    expect(systemPrompt).toContain("Tool availability (filtered by policy):");
+    expect(systemPrompt).toContain("- read:");
+    expect(systemPrompt).toContain("- exec:");
+    expect(systemPrompt).toContain("- session_status:");
+    expect(systemPrompt).toContain("- subagents:");
+    expect(systemPrompt).toContain("- message:");
+    expect(systemPrompt).not.toContain("No tools are available in this session.");
+  });
+
+  it("keeps CLI prompt reports aligned with the bundled fallback tool list", async () => {
+    const context = await prepareCliRunContext(
+      buildRunClaudeCliAgentParams({
+        sessionId: "openclaw-session",
+        sessionFile: "/tmp/session.jsonl",
+        workspaceDir: "/tmp",
+        prompt: "hi",
+        model: "opus",
+        timeoutMs: 1_000,
+        runId: "run-claude-prompt-report-tools",
+      }),
+    );
+
+    expect(context.systemPrompt).toContain("- read:");
+    expect(context.systemPrompt).toContain("- exec:");
+    expect(context.systemPrompt).toContain("- session_status:");
+    expect(context.systemPrompt).toContain("- subagents:");
+    expect(context.systemPrompt).toContain("- message:");
+    expect(context.systemPromptReport.tools.entries.map((entry) => entry.name).toSorted()).toEqual(
+      [...CLI_BUNDLED_PROMPT_TOOL_NAMES].toSorted(),
+    );
+    expect(context.systemPromptReport.tools.schemaChars).toBe(0);
+  });
+
+  it("derives bundled CLI loopback tools from the resolved main-session key", async () => {
+    const resolveGatewayScopedToolsMock = vi.fn(() => ({ tools: [] }));
+    setCliRunnerPrepareTestDeps({
+      resolveGatewayScopedTools: resolveGatewayScopedToolsMock as never,
+    });
+
+    await prepareCliRunContext(
+      buildRunClaudeCliAgentParams({
+        sessionId: "openclaw-session",
+        sessionFile: "/tmp/session.jsonl",
+        workspaceDir: "/tmp",
+        prompt: "hi",
+        model: "opus",
+        timeoutMs: 1_000,
+        runId: "run-claude-main-session-key",
+        config: {
+          session: { mainKey: "desk" },
+          agents: { list: [{ id: "ops", default: true }] },
+        } as never,
+      }),
+    );
+
+    expect(resolveGatewayScopedToolsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionKey: "agent:ops:desk",
+      }),
+    );
+  });
+
+  it("derives bundled CLI loopback tools from the selected agent when no session key is provided", async () => {
+    const resolveGatewayScopedToolsMock = vi.fn(() => ({ tools: [] }));
+    setCliRunnerPrepareTestDeps({
+      resolveGatewayScopedTools: resolveGatewayScopedToolsMock as never,
+    });
+
+    await prepareCliRunContext(
+      buildRunClaudeCliAgentParams({
+        sessionId: "openclaw-session",
+        sessionFile: "/tmp/session.jsonl",
+        workspaceDir: "/tmp",
+        prompt: "hi",
+        model: "opus",
+        timeoutMs: 1_000,
+        runId: "run-claude-agent-main-session-key",
+        agentId: "ops",
+        config: {
+          session: { mainKey: "desk" },
+          agents: {
+            list: [{ id: "main", default: true }, { id: "ops" }],
+          },
+        } as never,
+      }),
+    );
+
+    expect(resolveGatewayScopedToolsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionKey: "agent:ops:desk",
+      }),
+    );
+  });
+
+  it("drops fallback CLI prompt-report tools when a prompt override replaces the tool catalog", async () => {
+    const context = await prepareCliRunContext(
+      buildRunClaudeCliAgentParams({
+        sessionId: "openclaw-session",
+        sessionFile: "/tmp/session.jsonl",
+        workspaceDir: "/tmp",
+        prompt: "hi",
+        model: "opus",
+        timeoutMs: 1_000,
+        runId: "run-claude-prompt-report-override",
+        config: {
+          agents: {
+            defaults: {
+              systemPromptOverride: "Custom CLI prompt without the default tool catalog.",
+            },
+          },
+        },
+      }),
+    );
+
+    expect(context.systemPrompt).toContain("Custom CLI prompt without the default tool catalog.");
+    expect(context.systemPromptReport.tools.entries).toEqual([]);
   });
 
   it("pipes Claude prompts over stdin instead of argv", async () => {
