@@ -16,11 +16,22 @@ export function collectAllowedToolNames(params: {
   clientTools?: ClientToolDefinition[];
 }): Set<string> {
   const names = new Set<string>();
+  for (const name of collectAdvertisedToolNames(params)) {
+    names.add(name);
+  }
+  return names;
+}
+
+export function collectAdvertisedToolNames(params: {
+  tools: AgentTool[];
+  clientTools?: ClientToolDefinition[];
+}): string[] {
+  const names = new Set<string>();
   for (const tool of params.tools) {
     addName(names, tool.name);
   }
   for (const tool of params.clientTools ?? []) {
     addName(names, tool.function?.name);
   }
-  return names;
+  return [...names];
 }

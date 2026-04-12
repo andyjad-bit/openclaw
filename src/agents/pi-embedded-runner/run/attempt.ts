@@ -156,7 +156,7 @@ import {
   createSystemPromptOverride,
 } from "../system-prompt.js";
 import { dropThinkingBlocks } from "../thinking.js";
-import { collectAllowedToolNames } from "../tool-name-allowlist.js";
+import { collectAdvertisedToolNames, collectAllowedToolNames } from "../tool-name-allowlist.js";
 import { installToolResultContextGuard } from "../tool-result-context-guard.js";
 import { truncateOversizedToolResultsInSessionManager } from "../tool-result-truncation.js";
 import {
@@ -584,6 +584,16 @@ export async function runEmbeddedAttempt(
       ...(bundleMcpRuntime?.tools ?? []),
       ...(bundleLspRuntime?.tools ?? []),
     ];
+    const advertisedToolNames = collectAdvertisedToolNames({
+      tools: effectiveTools,
+      clientTools,
+    });
+    // Hosted client tool names are caller-controlled. Keep them visible in the
+    // advertised prompt/tool transform context, but do not infer OpenClaw
+    // semantics from raw name collisions here. Callers that intentionally want
+    // hosted tools to inherit native guidance must pass explicit semantic names
+    // into the prompt builder rather than relying on client tool names alone.
+    const semanticToolNames = effectiveTools.map((tool) => tool.name);
     const allowedToolNames = collectAllowedToolNames({
       tools: effectiveTools,
       clientTools,
@@ -736,6 +746,7 @@ export async function runEmbeddedAttempt(
         promptMode: effectivePromptMode,
         runtimeChannel,
         runtimeCapabilities,
+        toolNames: advertisedToolNames,
         agentId: sessionAgentId,
       },
     });
@@ -766,6 +777,9 @@ export async function runEmbeddedAttempt(
         messageToolHints,
         sandboxInfo,
         tools: effectiveTools,
+        toolNames: advertisedToolNames,
+        nativeToolNames: semanticToolNames,
+        semanticToolNames,
         modelAliasLines: buildModelAliasLines(params.config),
         userTimezone,
         userTime,
@@ -788,6 +802,7 @@ export async function runEmbeddedAttempt(
         promptMode: effectivePromptMode,
         runtimeChannel,
         runtimeCapabilities,
+        toolNames: advertisedToolNames,
         agentId: sessionAgentId,
         systemPrompt: builtAppendPrompt,
       },
@@ -818,7 +833,7 @@ export async function runEmbeddedAttempt(
       bootstrapFiles: hookAdjustedBootstrapFiles,
       injectedFiles: contextFiles,
       skillsPrompt,
-      tools: effectiveTools,
+      tools: [...effectiveTools, ...(clientTools ?? [])],
     });
     const systemPromptOverride = createSystemPromptOverride(appendPrompt);
     let systemPromptText = systemPromptOverride();

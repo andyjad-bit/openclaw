@@ -130,7 +130,7 @@ import {
   buildEmbeddedSystemPrompt,
   createSystemPromptOverride,
 } from "./system-prompt.js";
-import { collectAllowedToolNames } from "./tool-name-allowlist.js";
+import { collectAdvertisedToolNames, collectAllowedToolNames } from "./tool-name-allowlist.js";
 import {
   logProviderToolSchemaDiagnostics,
   normalizeProviderToolSchemas,
@@ -540,7 +540,10 @@ export async function compactEmbeddedPiSessionDirect(
       ? await createBundleMcpToolRuntime({
           workspaceDir: effectiveWorkspace,
           cfg: params.config,
-          reservedToolNames: tools.map((tool) => tool.name),
+          reservedToolNames: [
+            ...tools.map((tool) => tool.name),
+            ...(params.clientTools?.map((tool) => tool.function.name) ?? []),
+          ],
         })
       : undefined;
     const bundleLspRuntime = toolsEnabled
@@ -549,6 +552,7 @@ export async function compactEmbeddedPiSessionDirect(
           cfg: params.config,
           reservedToolNames: [
             ...tools.map((tool) => tool.name),
+            ...(params.clientTools?.map((tool) => tool.function.name) ?? []),
             ...(bundleMcpRuntime?.tools.map((tool) => tool.name) ?? []),
           ],
         })
@@ -558,7 +562,13 @@ export async function compactEmbeddedPiSessionDirect(
       ...(bundleMcpRuntime?.tools ?? []),
       ...(bundleLspRuntime?.tools ?? []),
     ];
-    const allowedToolNames = collectAllowedToolNames({ tools: effectiveTools });
+    const clientTools = params.clientTools;
+    const advertisedToolNames = collectAdvertisedToolNames({
+      tools: effectiveTools,
+      clientTools,
+    });
+    const semanticToolNames = effectiveTools.map((tool) => tool.name);
+    const allowedToolNames = collectAllowedToolNames({ tools: effectiveTools, clientTools });
     logProviderToolSchemaDiagnostics({
       tools: effectiveTools,
       provider,
@@ -686,6 +696,7 @@ export async function compactEmbeddedPiSessionDirect(
         promptMode,
         runtimeChannel,
         runtimeCapabilities,
+        toolNames: advertisedToolNames,
         agentId: sessionAgentId,
       },
     });
@@ -719,6 +730,9 @@ export async function compactEmbeddedPiSessionDirect(
           messageToolHints,
           sandboxInfo,
           tools: effectiveTools,
+          toolNames: advertisedToolNames,
+          nativeToolNames: semanticToolNames,
+          semanticToolNames,
           modelAliasLines: buildModelAliasLines(params.config),
           userTimezone,
           userTime,
@@ -741,6 +755,7 @@ export async function compactEmbeddedPiSessionDirect(
             promptMode,
             runtimeChannel,
             runtimeCapabilities,
+            toolNames: advertisedToolNames,
             agentId: sessionAgentId,
             systemPrompt: builtSystemPrompt,
           },
