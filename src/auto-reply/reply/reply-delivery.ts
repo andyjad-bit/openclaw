@@ -123,14 +123,9 @@ export function createBlockReplyDeliveryHandler(params: {
     // Use pipeline if available (block streaming enabled), otherwise send directly.
     if (params.blockStreamingEnabled && params.blockReplyPipeline) {
       params.blockReplyPipeline.enqueue(blockPayload);
-    } else if (params.blockStreamingEnabled) {
-      // Send directly when flushing before tool execution (no pipeline but streaming enabled).
-      // Track sent key to avoid duplicate in final payloads.
-      params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
-      await params.onBlockReply(blockPayload);
     } else {
-      // When block streaming is disabled, deliver each block immediately so text
-      // appears progressively between tool calls rather than batching to the end.
+      // Send directly: either flushing before tool execution (streaming enabled,
+      // no pipeline) or delivering progressively (streaming disabled).
       // Track sent keys so the final-reply dedup filters out already-delivered content.
       params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
       await params.onBlockReply(blockPayload);
