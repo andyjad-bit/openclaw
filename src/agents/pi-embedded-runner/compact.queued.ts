@@ -139,6 +139,8 @@ export async function compactEmbeddedPiSession(
             bashElevated: params.bashElevated,
             extraSystemPrompt: params.extraSystemPrompt,
             ownerNumbers: params.ownerNumbers,
+            clientTools: params.clientTools,
+            clientToolSemanticAliases: params.clientToolSemanticAliases,
           }),
         };
         // Engine-owned compaction doesn't load the transcript at this level, so

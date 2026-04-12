@@ -1,6 +1,7 @@
 import type { ReasoningLevel, ThinkLevel } from "../../auto-reply/thinking.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import type { ExecElevatedDefaults } from "../bash-tools.js";
+import type { ClientToolDefinition } from "../command/shared-types.js";
 import type { SkillSnapshot } from "../skills.js";
 
 export type EmbeddedCompactionRuntimeContext = {
@@ -25,6 +26,8 @@ export type EmbeddedCompactionRuntimeContext = {
   bashElevated?: ExecElevatedDefaults;
   extraSystemPrompt?: string;
   ownerNumbers?: string[];
+  clientTools?: ClientToolDefinition[];
+  clientToolSemanticAliases?: Record<string, string>;
 };
 
 /**
@@ -90,6 +93,8 @@ export function buildEmbeddedCompactionRuntimeContext(params: {
   bashElevated?: ExecElevatedDefaults;
   extraSystemPrompt?: string;
   ownerNumbers?: string[];
+  clientTools?: ClientToolDefinition[];
+  clientToolSemanticAliases?: Record<string, string>;
 }): EmbeddedCompactionRuntimeContext {
   const resolved = resolveEmbeddedCompactionTarget({
     config: params.config,
@@ -119,5 +124,7 @@ export function buildEmbeddedCompactionRuntimeContext(params: {
     bashElevated: params.bashElevated,
     extraSystemPrompt: params.extraSystemPrompt,
     ownerNumbers: params.ownerNumbers,
+    clientTools: params.clientTools,
+    clientToolSemanticAliases: params.clientToolSemanticAliases,
   };
 }

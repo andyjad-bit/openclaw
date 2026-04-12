@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveCoreToolProfilePolicy } from "./tool-catalog.js";
+import { CLI_NATIVE_PROMPT_TOOL_NAMES, resolveCoreToolProfilePolicy } from "./tool-catalog.js";
 
 describe("tool-catalog", () => {
   it("includes code_execution, web_search, x_search, web_fetch, and update_plan in the coding profile policy", () => {
@@ -13,5 +13,19 @@ describe("tool-catalog", () => {
     expect(policy!.allow).toContain("music_generate");
     expect(policy!.allow).toContain("video_generate");
     expect(policy!.allow).toContain("update_plan");
+  });
+
+  it("exposes the native CLI prompt fallback inventory", () => {
+    expect([...CLI_NATIVE_PROMPT_TOOL_NAMES]).toEqual([
+      "read",
+      "write",
+      "edit",
+      "apply_patch",
+      "grep",
+      "find",
+      "ls",
+      "exec",
+      "process",
+    ]);
   });
 });

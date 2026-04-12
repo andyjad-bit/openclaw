@@ -36,6 +36,18 @@ type CoreToolDefinition = {
   includeInOpenClawGroup?: boolean;
 };
 
+export const CLI_NATIVE_PROMPT_TOOL_NAMES = [
+  "read",
+  "write",
+  "edit",
+  "apply_patch",
+  "grep",
+  "find",
+  "ls",
+  "exec",
+  "process",
+] as const;
+
 const CORE_TOOL_SECTION_ORDER: Array<{ id: string; label: string }> = [
   { id: "fs", label: "Files" },
   { id: "runtime", label: "Runtime" },

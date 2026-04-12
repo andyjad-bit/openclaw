@@ -144,4 +144,30 @@ describe("buildEmbeddedCompactionRuntimeContext", () => {
       authProfileId: undefined,
     });
   });
+
+  it("preserves hosted client tool metadata for prompt rebuilds during compaction", () => {
+    const clientTools = [
+      {
+        type: "function" as const,
+        function: {
+          name: "file_read",
+          description: "Read a file",
+          parameters: { type: "object" },
+        },
+      },
+    ];
+    const result = buildEmbeddedCompactionRuntimeContext({
+      workspaceDir: "/tmp/workspace",
+      agentDir: "/tmp/agent",
+      clientTools,
+      clientToolSemanticAliases: {
+        file_read: "read",
+      },
+    });
+
+    expect(result.clientTools).toEqual(clientTools);
+    expect(result.clientToolSemanticAliases).toEqual({
+      file_read: "read",
+    });
+  });
 });

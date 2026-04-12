@@ -2,7 +2,11 @@ import type { AgentMessage } from "@mariozechner/pi-agent-core";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyExtraParamsToAgentMock,
+  buildEmbeddedSystemPromptMock,
   contextEngineCompactMock,
+  createAgentSessionMock,
+  createBundleLspToolRuntimeMock,
+  createBundleMcpToolRuntimeMock,
   createOpenClawCodingToolsMock,
   ensureRuntimePluginsLoaded,
   estimateTokensMock,
@@ -284,6 +288,75 @@ describe("compactEmbeddedPiSessionDirect hooks", () => {
         senderName: "Alice",
         senderUsername: "alice_u",
         senderE164: "+15551234567",
+      }),
+    );
+  });
+
+  it("does not advertise hosted client tools as callable compaction tools", async () => {
+    await compactEmbeddedPiSessionDirect({
+      sessionId: "session-1",
+      sessionFile: "/tmp/session.jsonl",
+      workspaceDir: "/tmp/workspace",
+      clientTools: [
+        {
+          type: "function",
+          function: {
+            name: "file_read",
+            description: "Read a file",
+            parameters: { type: "object" },
+          },
+        },
+      ],
+      clientToolSemanticAliases: {
+        file_read: "read",
+      },
+    });
+
+    expect(buildEmbeddedSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toolNames: expect.not.arrayContaining(["file_read"]),
+        semanticToolNames: expect.not.arrayContaining(["read"]),
+        semanticToolAliases: expect.not.objectContaining({
+          read: "file_read",
+        }),
+      }),
+    );
+    expect(createAgentSessionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customTools: expect.not.arrayContaining([
+          expect.objectContaining({
+            name: "file_read",
+          }),
+        ]),
+      }),
+    );
+  });
+
+  it("does not reserve hosted client tool names when building bundled compaction tools", async () => {
+    await compactEmbeddedPiSessionDirect({
+      sessionId: "session-1",
+      sessionFile: "/tmp/session.jsonl",
+      workspaceDir: "/tmp/workspace",
+      clientTools: [
+        {
+          type: "function",
+          function: {
+            name: "file_read",
+            description: "Read a file",
+            parameters: { type: "object" },
+          },
+        },
+      ],
+    });
+
+    expect(createBundleMcpToolRuntimeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reservedToolNames: expect.not.arrayContaining(["file_read"]),
+      }),
+    );
+    expect(createBundleLspToolRuntimeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reservedToolNames: expect.not.arrayContaining(["file_read"]),
       }),
     );
   });

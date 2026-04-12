@@ -223,6 +223,8 @@ export function buildAfterTurnRuntimeContext(params: {
     | "extraSystemPrompt"
     | "ownerNumbers"
     | "authProfileId"
+    | "clientTools"
+    | "clientToolSemanticAliases"
   >;
   workspaceDir: string;
   agentDir: string;
@@ -251,6 +253,8 @@ export function buildAfterTurnRuntimeContext(params: {
       bashElevated: params.attempt.bashElevated,
       extraSystemPrompt: params.attempt.extraSystemPrompt,
       ownerNumbers: params.attempt.ownerNumbers,
+      clientTools: params.attempt.clientTools,
+      clientToolSemanticAliases: params.attempt.clientToolSemanticAliases,
     }),
     ...(params.promptCache ? { promptCache: params.promptCache } : {}),
   };
