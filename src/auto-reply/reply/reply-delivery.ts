@@ -127,8 +127,10 @@ export function createBlockReplyDeliveryHandler(params: {
       // Send directly: either flushing before tool execution (streaming enabled,
       // no pipeline) or delivering progressively (streaming disabled).
       // Track sent keys so the final-reply dedup filters out already-delivered content.
-      params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
+      // Only record the key after a successful send so that a transient failure
+      // falls back to the final-reply path instead of silently dropping text.
       await params.onBlockReply(blockPayload);
+      params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
     }
   };
 }
