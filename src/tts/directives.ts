@@ -47,7 +47,11 @@ export function parseTtsDirectives(
     return { cleanedText: text, overrides: {}, warnings: [], hasDirective: false };
   }
 
-  const providers = resolveDirectiveProviders(options);
+  let providers: SpeechProviderPlugin[] | null = null;
+  const getProviders = (): SpeechProviderPlugin[] => {
+    providers ??= resolveDirectiveProviders(options);
+    return providers;
+  };
   const overrides: TtsDirectiveOverrides = {};
   const warnings: string[] = [];
   let cleanedText = text;
@@ -96,7 +100,7 @@ export function parseTtsDirectives(
       }
 
       let handled = false;
-      for (const provider of providers) {
+      for (const provider of getProviders()) {
         const parsed = provider.parseDirectiveToken?.({
           key,
           value: rawValue,
