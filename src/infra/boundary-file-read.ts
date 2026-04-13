@@ -111,6 +111,46 @@ export function matchBoundaryFileOpenFailure<T>(
   return handlers.fallback(failure);
 }
 
+/**
+ * User-facing explanation for plugin entry opens that failed boundary checks.
+ * Distinguishes missing build artifacts (ENOENT after a successful boundary resolve)
+ * from real boundary / alias violations (`validation` from {@link resolveBoundaryPathSync})
+ * and other path-level open failures such as ENOTDIR/ELOOP.
+ */
+export function describePluginBoundaryFileOpenFailure(
+  failure: BoundaryFileOpenFailure,
+  params: { entryPath: string; moduleLabel?: string },
+): string {
+  const label = params.moduleLabel ?? "plugin entry";
+  switch (failure.reason) {
+    case "validation":
+      return `${label} path escapes plugin root or fails alias checks`;
+    case "path":
+      if (getBoundaryFileOpenErrorCode(failure.error) === "ENOENT") {
+        return `${label} file not found in build output: ${params.entryPath}`;
+      }
+      return `${label} path could not be opened: ${describeBoundaryFileOpenErrorDetail(failure.error)}`;
+    case "io":
+      return `${label} read failed: ${describeBoundaryFileOpenErrorDetail(failure.error)}`;
+  }
+}
+
+function getBoundaryFileOpenErrorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return undefined;
+  }
+  const code = error.code;
+  return code == null ? undefined : String(code);
+}
+
+function describeBoundaryFileOpenErrorDetail(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : error === undefined
+      ? "unknown error"
+      : String(error);
+}
+
 function openBoundaryFileResolved(params: {
   absolutePath: string;
   resolvedPath: string;
