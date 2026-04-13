@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-04-11T15:14:41.591Z",
+  "dist": {
+    "exists": true,
+    "files": 27804,
+    "directories": 3227,
+    "symlinks": 11,
+    "entries": 31042,
+    "apparentBytes": 189200658
+  },
+  "distRuntime": {
+    "exists": true,
+    "files": 861,
+    "directories": 142,
+    "symlinks": 114,
+    "entries": 1117,
+    "apparentBytes": 377765
+  }
+}

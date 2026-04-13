@@ -1,0 +1,17 @@
+generated_at: 2026-04-11T15:14:41.591Z
+
+[dist]
+files: 27804
+directories: 3227
+symlinks: 11
+entries: 31042
+apparent_bytes: 189200658
+apparent_human: 180.4M
+
+[dist-runtime]
+files: 861
+directories: 142
+symlinks: 114
+entries: 1117
+apparent_bytes: 377765
+apparent_human: 368.9K

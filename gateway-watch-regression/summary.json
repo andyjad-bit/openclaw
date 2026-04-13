@@ -1,0 +1,26 @@
+{
+  "windowMs": 10000,
+  "watchTriggeredBuild": false,
+  "watchBuildReason": null,
+  "cpuMs": 0,
+  "totalCpuMs": 540,
+  "readyBeforeWindow": false,
+  "cpuWarnMs": 1000,
+  "cpuFailMs": 8000,
+  "distRuntimeFileGrowth": 0,
+  "distRuntimeFileGrowthMax": 200,
+  "distRuntimeByteGrowth": 0,
+  "distRuntimeByteGrowthMax": 2097152,
+  "distRuntimeAddedPaths": 0,
+  "addedPaths": 0,
+  "removedPaths": 0,
+  "watchExit": {
+    "code": 143,
+    "signal": null
+  },
+  "timing": {
+    "userSeconds": 0.42,
+    "sysSeconds": 0.12,
+    "elapsedSeconds": 30.19
+  }
+}
