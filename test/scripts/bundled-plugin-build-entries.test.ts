@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   listBundledPluginBuildEntries,
   listBundledPluginPackArtifacts,
+  listBundledPluginRuntimeDependencies,
 } from "../../scripts/lib/bundled-plugin-build-entries.mjs";
 
 describe("bundled plugin build entries", () => {
@@ -71,6 +72,32 @@ describe("bundled plugin build entries", () => {
     const artifacts = listBundledPluginPackArtifacts();
 
     expect(artifacts).toContain("dist/extensions/matrix/plugin-entry.handlers.runtime.js");
+  });
+
+  it("stages Matrix runtime dependencies for bundled Docker installs", () => {
+    const runtimeDependencies = listBundledPluginRuntimeDependencies();
+
+    expect(runtimeDependencies).toEqual(
+      expect.arrayContaining([
+        "@matrix-org/matrix-sdk-crypto-nodejs",
+        "@matrix-org/matrix-sdk-crypto-wasm",
+        "fake-indexeddb",
+        "matrix-js-sdk",
+      ]),
+    );
+  });
+
+  it("keeps Matrix source runtime dependencies resolvable from the root package", () => {
+    const rootPackage = JSON.parse(fs.readFileSync("package.json", "utf8"));
+    const matrixPackage = JSON.parse(fs.readFileSync("extensions/matrix/package.json", "utf8"));
+    const rootRuntimeDeps = {
+      ...rootPackage.dependencies,
+      ...rootPackage.optionalDependencies,
+    };
+
+    for (const depName of Object.keys(matrixPackage.dependencies ?? {})) {
+      expect(rootRuntimeDeps).toHaveProperty(depName);
+    }
   });
 
   it("keeps private QA bundles out of required npm pack artifacts", () => {
