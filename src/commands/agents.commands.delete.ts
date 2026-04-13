@@ -1,8 +1,16 @@
 import { resolveAgentDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import { replaceConfigFile } from "../config/config.js";
 import { logConfigUpdated } from "../config/logging.js";
-import { resolveSessionTranscriptsDirForAgent } from "../config/sessions.js";
-import { DEFAULT_AGENT_ID, normalizeAgentId } from "../routing/session-key.js";
+import {
+  resolveSessionTranscriptsDirForAgent,
+  resolveStorePath,
+  updateSessionStore,
+} from "../config/sessions.js";
+import {
+  DEFAULT_AGENT_ID,
+  normalizeAgentId,
+  resolveAgentIdFromSessionKey,
+} from "../routing/session-key.js";
 import { type RuntimeEnv, writeRuntimeJson } from "../runtime.js";
 import { defaultRuntime } from "../runtime.js";
 import { createClackPrompter } from "../wizard/clack-prompter.js";
@@ -78,6 +86,21 @@ export async function agentsDeleteCommand(
   });
   if (!opts.json) {
     logConfigUpdated(runtime);
+  }
+
+  // Purge orphaned session store entries belonging to the deleted agent so that
+  // sessions_send cannot target them after the agent is removed (issue #65524).
+  const storePath = resolveStorePath(cfg.session?.store, { agentId });
+  try {
+    await updateSessionStore(storePath, (store) => {
+      for (const key of Object.keys(store)) {
+        if (resolveAgentIdFromSessionKey(key) === agentId) {
+          delete store[key];
+        }
+      }
+    });
+  } catch {
+    // Best-effort: if the store file doesn't exist yet, skip silently.
   }
 
   const quietRuntime = opts.json ? createQuietRuntime(runtime) : runtime;
