@@ -1173,14 +1173,14 @@ describe("openai transport stream", () => {
     ) as {
       messages?: Array<{ role?: string }>;
       reasoning_effort?: unknown;
-      stream_options?: unknown;
+      stream_options?: { include_usage?: boolean };
       store?: unknown;
       tools?: Array<{ function?: { strict?: boolean } }>;
     };
 
     expect(params.messages?.[0]).toMatchObject({ role: "system" });
     expect(params).not.toHaveProperty("reasoning_effort");
-    expect(params).not.toHaveProperty("stream_options");
+    expect(params.stream_options).toMatchObject({ include_usage: true });
     expect(params).not.toHaveProperty("store");
     expect(params.tools?.[0]?.function).not.toHaveProperty("strict");
   });
