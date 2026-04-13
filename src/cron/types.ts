@@ -1,5 +1,6 @@
 import type { FailoverReason } from "../agents/pi-embedded-helpers/types.js";
 import type { ChannelId } from "../channels/plugins/types.public.js";
+import type { ExecAsk, ExecSecurity } from "../infra/exec-approvals.js";
 import type { HookExternalContentSource } from "../security/external-content.js";
 import type { CronJobBase } from "./types-shared.js";
 
@@ -100,6 +101,11 @@ type CronAgentTurnPayloadFields = {
   lightContext?: boolean;
   /** Optional tool allow-list; when set, only these tools are sent to the model. */
   toolsAllow?: string[];
+  /** Optional exec policy override forwarded to embedded exec-capable tools. */
+  execPolicy?: {
+    security?: ExecSecurity;
+    ask?: ExecAsk;
+  };
 };
 
 type CronAgentTurnPayload = {
