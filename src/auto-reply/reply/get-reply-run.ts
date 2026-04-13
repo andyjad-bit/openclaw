@@ -32,12 +32,15 @@ import {
 import { SILENT_REPLY_TOKEN } from "../tokens.js";
 import type { GetReplyOptions, ReplyPayload } from "../types.js";
 import { applySessionHints } from "./body.js";
+import { buildChatShapingNote } from "./chat-shaping.js";
 import type { buildCommandContext } from "./commands.js";
+import { buildDeicticResolutionNote } from "./deictic-context.js";
 import type { InlineDirectives } from "./directive-handling.js";
 import { shouldUseReplyFastTestRuntime } from "./get-reply-fast-path.js";
 import { resolvePreparedReplyQueueState } from "./get-reply-run-queue.js";
 import { buildGroupChatContext, buildGroupIntro } from "./groups.js";
 import { buildInboundMetaSystemPrompt, buildInboundUserContextPrefix } from "./inbound-meta.js";
+import { sanitizeInboundSystemTags } from "./inbound-text.js";
 import type { createModelSelectionState } from "./model-selection.js";
 import { resolveOriginMessageProvider } from "./origin-routing.js";
 import { buildReplyPromptBodies } from "./prompt-prelude.js";
@@ -386,11 +389,32 @@ export async function runPreparedReply(
   const prefixedBodyCore = prefixedBodyBase;
   const threadStarterBody = normalizeOptionalString(ctx.ThreadStarterBody);
   const threadHistoryBody = normalizeOptionalString(ctx.ThreadHistoryBody);
-  const threadContextNote = threadHistoryBody
-    ? `[Thread history - for context]\n${threadHistoryBody}`
-    : threadStarterBody
-      ? `[Thread starter - for context]\n${threadStarterBody}`
-      : undefined;
+  const replyToBodyRaw = normalizeOptionalString(ctx.ReplyToBody);
+  const replyToBody = replyToBodyRaw ? sanitizeInboundSystemTags(replyToBodyRaw) : undefined;
+  const deicticResolutionNote = buildDeicticResolutionNote({
+    userText: rawBodyTrimmed,
+    replyToBody,
+    threadHistoryBody,
+    threadStarterBody,
+  });
+  const chatShapingNote = buildChatShapingNote({
+    userText: rawBodyTrimmed,
+    replyToBody,
+    threadHistoryBody,
+    threadStarterBody,
+    isGroupChat,
+  });
+  const threadContextNote = [
+    deicticResolutionNote,
+    chatShapingNote,
+    threadHistoryBody
+      ? `[Thread history - for context]\n${threadHistoryBody}`
+      : threadStarterBody
+        ? `[Thread starter - for context]\n${threadStarterBody}`
+        : undefined,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const drainedSystemEventBlocks: string[] = [];
   const rebuildPromptBodies = async (): Promise<{
     prefixedCommandBody: string;
@@ -620,14 +644,12 @@ export async function runPreparedReply(
       }),
       agentAccountId: sessionCtx.AccountId,
       groupId: resolveGroupSessionKey(sessionCtx)?.id ?? undefined,
-      groupChannel:
-        normalizeOptionalString(sessionCtx.GroupChannel) ??
-        normalizeOptionalString(sessionCtx.GroupSubject),
-      groupSpace: normalizeOptionalString(sessionCtx.GroupSpace),
-      senderId: normalizeOptionalString(sessionCtx.SenderId),
-      senderName: normalizeOptionalString(sessionCtx.SenderName),
-      senderUsername: normalizeOptionalString(sessionCtx.SenderUsername),
-      senderE164: normalizeOptionalString(sessionCtx.SenderE164),
+      groupChannel: sessionCtx.GroupChannel?.trim() ?? sessionCtx.GroupSubject?.trim(),
+      groupSpace: sessionCtx.GroupSpace?.trim() ?? undefined,
+      senderId: sessionCtx.SenderId?.trim() || undefined,
+      senderName: sessionCtx.SenderName?.trim() || undefined,
+      senderUsername: sessionCtx.SenderUsername?.trim() || undefined,
+      senderE164: sessionCtx.SenderE164?.trim() || undefined,
       senderIsOwner: command.senderIsOwner,
       sessionFile: preparedSessionState.sessionFile,
       workspaceDir,
