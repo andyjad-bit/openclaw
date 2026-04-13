@@ -1153,7 +1153,7 @@ describe("cron service timer regressions", () => {
       payload: { kind: "agentTurn", message: "ping" },
       state: { nextRunAtMs: startedAt - 1_000, runningAtMs: startedAt - 500 },
     });
-    job.delivery = { mode: "announce", channel: "slack", to: "channel:C0AJQHV2GMN" };
+    job.delivery = { mode: "announce", channel: "slack", to: "channel:C0AJQHV2GMN", options: { notifyOnFailure: true } };
     const state = createRunningCronServiceState({
       storePath: "/tmp/cron-timeout-cause-alert.json",
       log: noopLogger,
