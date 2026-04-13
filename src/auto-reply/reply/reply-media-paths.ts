@@ -7,6 +7,7 @@ import { ensureSandboxWorkspaceForSession } from "../../agents/sandbox.js";
 import { resolveEffectiveToolFsWorkspaceOnly } from "../../agents/tool-fs-policy.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { logVerbose } from "../../globals.js";
+import { resolvePreferredOpenClawTmpDir } from "../../infra/tmp-openclaw-dir.js";
 import { saveMediaSource } from "../../media/store.js";
 import { resolveConfigDir } from "../../utils.js";
 import type { ReplyPayload } from "../types.js";
@@ -34,12 +35,24 @@ function isManagedGlobalReplyMediaPath(candidate: string): boolean {
   return MANAGED_GLOBAL_MEDIA_SUBDIRS.has(firstSegment) || firstSegment.startsWith("tool-");
 }
 
+function isPreferredOpenClawTmpReplyMediaPath(candidate: string): boolean {
+  try {
+    // Built-in tools like TTS write reply media under the shared OpenClaw tmp root.
+    return isPathInside(resolvePreferredOpenClawTmpDir(), candidate);
+  } catch {
+    return false;
+  }
+}
+
 function isAllowedAbsoluteReplyMediaPath(params: {
   candidate: string;
   workspaceDir: string;
   sandboxRoot?: string;
 }): boolean {
   if (isManagedGlobalReplyMediaPath(params.candidate)) {
+    return true;
+  }
+  if (isPreferredOpenClawTmpReplyMediaPath(params.candidate)) {
     return true;
   }
   const volatileRoots = [params.workspaceDir, params.sandboxRoot]
