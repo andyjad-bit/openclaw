@@ -1,0 +1,18 @@
+[90m2026-04-11T15:14:42.289+00:00[39m [36m[gateway][39m [36mloading configuration…[39m
+[90m2026-04-11T15:14:42.381+00:00[39m [36m[gateway][39m [36mforce: no listeners on port 36561[39m
+[90m2026-04-11T15:14:42.385+00:00[39m [36m[gateway][39m [36mresolving authentication…[39m
+[90m2026-04-11T15:14:42.394+00:00[39m [36m[gateway][39m [36mstarting...[39m
+[90m2026-04-11T15:14:43.646+00:00[39m [36m[gateway][39m [36mstarting HTTP server...[39m
+[90m2026-04-11T15:14:43.649+00:00[39m [36m[gateway][39m [36mMCP loopback server listening on http://127.0.0.1:34871/mcp[39m
+[90m2026-04-11T15:14:43.668+00:00[39m [36m[heartbeat][39m [36mstarted[39m
+[90m2026-04-11T15:14:43.669+00:00[39m [32m[health-monitor][39m [36mstarted (interval: 300s, startup-grace: 60s, channel-connect-grace: 120s)[39m
+[90m2026-04-11T15:14:43.672+00:00[39m [36m[gateway][39m [36magent model: openai/gpt-5.4[39m
+[90m2026-04-11T15:14:43.673+00:00[39m [36m[gateway][39m [36mready (5 plugins: acpx, browser, device-pair, phone-control, talk-voice; 1.3s)[39m
+[90m2026-04-11T15:14:43.673+00:00[39m [36m[gateway][39m [36mlog file: /tmp/openclaw/openclaw-2026-04-11.log[39m
+[90m2026-04-11T15:14:43.674+00:00[39m [36m[gateway][39m [36mstarting channels and sidecars...[39m
+[90m2026-04-11T15:14:43.750+00:00[39m [33m[hooks][39m [36mloaded 4 internal hook handlers[39m
+[90m2026-04-11T15:14:43.751+00:00[39m [31m[gateway/channels][39m [36mskipping channel start (OPENCLAW_SKIP_CHANNELS=1 or OPENCLAW_SKIP_PROVIDERS=1)[39m
+[90m2026-04-11T15:14:43.752+00:00[39m [35m[plugins][39m [36mskipping embedded acpx runtime backend (OPENCLAW_SKIP_ACPX_RUNTIME=1)[39m
+[90m2026-04-11T15:15:11.761+00:00[39m [36m[gateway][39m [36msignal SIGTERM received[39m
+[90m2026-04-11T15:15:11.762+00:00[39m [36m[gateway][39m [36mreceived SIGTERM; shutting down[39m
+[90m2026-04-11T15:15:11.764+00:00[39m [34m[gmail-watcher][39m [36mgmail watcher stopped[39m
