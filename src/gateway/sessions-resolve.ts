@@ -1,7 +1,7 @@
 import { listAgentIds } from "../agents/agent-scope.js";
 import { loadSessionStore, updateSessionStore } from "../config/sessions.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
-import { resolveAgentIdFromSessionKey } from "../routing/session-key.js";
+import { DEFAULT_AGENT_ID, resolveAgentIdFromSessionKey } from "../routing/session-key.js";
 import { parseSessionLabel } from "../sessions/session-label.js";
 import { normalizeOptionalString } from "../shared/string-coerce.js";
 import {
@@ -35,18 +35,17 @@ function noSessionFoundResult(key: string): SessionsResolveResult {
   };
 }
 
-/**
- * Returns an error result if the session key belongs to an agent that no longer
- * exists in the current config. This prevents orphaned sessions from being
- * accessible after the owning agent is deleted (issue #65524).
- */
+/** Rejects sessions whose owning agent no longer exists in config (#65524). */
 function validateSessionAgentExists(
   cfg: OpenClawConfig,
   key: string,
 ): SessionsResolveResult | null {
   const agentId = resolveAgentIdFromSessionKey(key);
-  const knownAgents = listAgentIds(cfg);
-  if (!knownAgents.includes(agentId)) {
+  // DEFAULT_AGENT_ID cannot be deleted and is implied by legacy/global keys.
+  if (agentId === DEFAULT_AGENT_ID) {
+    return null;
+  }
+  if (!listAgentIds(cfg).includes(agentId)) {
     return {
       ok: false,
       error: errorShape(

@@ -6,6 +6,7 @@ import {
   resolveStorePath,
   updateSessionStore,
 } from "../config/sessions.js";
+import { getLogger } from "../logging/logger.js";
 import {
   DEFAULT_AGENT_ID,
   normalizeAgentId,
@@ -88,10 +89,9 @@ export async function agentsDeleteCommand(
     logConfigUpdated(runtime);
   }
 
-  // Purge orphaned session store entries belonging to the deleted agent so that
-  // sessions_send cannot target them after the agent is removed (issue #65524).
-  const storePath = resolveStorePath(cfg.session?.store, { agentId });
+  // Purge session store entries for this agent so orphaned sessions cannot be targeted (#65524).
   try {
+    const storePath = resolveStorePath(cfg.session?.store, { agentId });
     await updateSessionStore(storePath, (store) => {
       for (const key of Object.keys(store)) {
         if (resolveAgentIdFromSessionKey(key) === agentId) {
@@ -99,8 +99,8 @@ export async function agentsDeleteCommand(
         }
       }
     });
-  } catch {
-    // Best-effort: if the store file doesn't exist yet, skip silently.
+  } catch (err) {
+    getLogger().debug("session store purge skipped during agent delete", err);
   }
 
   const quietRuntime = opts.json ? createQuietRuntime(runtime) : runtime;
