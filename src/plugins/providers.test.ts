@@ -111,6 +111,13 @@ function setOwningProviderManifestPluginsWithWorkspace() {
       },
     }),
     createManifestProviderPlugin({
+      id: "plamo",
+      providerIds: ["plamo"],
+      modelSupport: {
+        modelPrefixes: ["plamo-"],
+      },
+    }),
+    createManifestProviderPlugin({
       id: "workspace-provider",
       providerIds: ["workspace-provider"],
       origin: "workspace",
@@ -591,7 +598,7 @@ describe("resolvePluginProviders", () => {
     });
   });
 
-  it("does not keep trusted but disabled workspace provider plugins eligible in setup discovery", () => {
+  it("keeps trusted but disabled workspace provider plugins eligible in setup discovery", () => {
     resolvePluginProviders({
       config: {
         plugins: {
@@ -606,7 +613,7 @@ describe("resolvePluginProviders", () => {
     });
 
     expectLastSetupRegistryLoad({
-      onlyPluginIds: ["google", "kilocode", "moonshot"],
+      onlyPluginIds: ["google", "kilocode", "moonshot", "workspace-provider"],
     });
   });
 
@@ -1063,7 +1070,7 @@ describe("resolvePluginProviders", () => {
     );
   });
 
-  it("does not keep explicitly trusted disabled workspace setup owners discoverable", () => {
+  it("keeps explicitly trusted disabled workspace setup owners discoverable", () => {
     setManifestPlugins([
       createManifestProviderPlugin({
         id: "workspace-activation-owner",
@@ -1089,7 +1096,7 @@ describe("resolvePluginProviders", () => {
         },
         includeUntrustedWorkspacePlugins: false,
       }),
-    ).toEqual([]);
+    ).toEqual(["workspace-activation-owner"]);
   });
 
   it("does not auto-activate explicitly disabled trusted workspace runtime owners", () => {
@@ -1174,6 +1181,10 @@ describe("resolvePluginProviders", () => {
     {
       model: "claude-sonnet-4-6",
       expectedPluginIds: ["anthropic"],
+    },
+    {
+      model: "plamo-3.0-prime-beta",
+      expectedPluginIds: ["plamo"],
     },
     {
       model: "openai/gpt-5.4",
