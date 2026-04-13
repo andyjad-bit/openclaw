@@ -179,6 +179,7 @@ export async function applyInlineDirectiveOverrides(params: {
     directives.hasThinkDirective ||
     directives.hasFastDirective ||
     directives.hasVerboseDirective ||
+    directives.hasTraceDirective ||
     directives.hasReasoningDirective ||
     directives.hasElevatedDirective ||
     directives.hasExecDirective ||
