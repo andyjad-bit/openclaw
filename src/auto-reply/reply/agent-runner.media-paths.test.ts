@@ -1,5 +1,6 @@
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolvePreferredOpenClawTmpDir } from "../../infra/tmp-openclaw-dir.js";
 import type { TemplateContext } from "../templating.js";
 import type { FollowupRun, QueueSettings } from "./queue.js";
 import { createMockFollowupRun, createMockTypingController } from "./test-helpers.js";
@@ -139,6 +140,64 @@ describe("runReplyAgent media path normalization", () => {
     expect(result).toMatchObject({
       mediaUrl: path.join("/tmp/workspace", "out", "generated.png"),
       mediaUrls: [path.join("/tmp/workspace", "out", "generated.png")],
+    });
+  });
+
+  it("keeps final MEDIA replies under the OpenClaw tmp root", async () => {
+    const audioPath = path.join(
+      resolvePreferredOpenClawTmpDir(),
+      "tts-q1w2e3",
+      "voice-1713042154000.opus",
+    );
+    runEmbeddedPiAgentMock.mockResolvedValue({
+      payloads: [{ text: `MEDIA:${audioPath}` }],
+      meta: {
+        agentMeta: {
+          sessionId: "session",
+          provider: "anthropic",
+          model: "claude",
+        },
+      },
+    });
+
+    const result = await runReplyAgent({
+      commandBody: "speak",
+      followupRun: createMockFollowupRun({
+        prompt: "speak",
+        run: {
+          agentId: "main",
+          agentDir: "/tmp/agent",
+          messageProvider: "telegram",
+          workspaceDir: "/tmp/workspace",
+        },
+      }) as unknown as FollowupRun,
+      queueKey: "main",
+      resolvedQueue: { mode: "interrupt" } as QueueSettings,
+      shouldSteer: false,
+      shouldFollowup: false,
+      isActive: false,
+      isStreaming: false,
+      typing: createMockTypingController(),
+      sessionCtx: {
+        Provider: "telegram",
+        Surface: "telegram",
+        To: "chat-1",
+        OriginatingTo: "chat-1",
+        AccountId: "default",
+        MessageSid: "msg-1",
+      } as unknown as TemplateContext,
+      defaultModel: "anthropic/claude",
+      resolvedVerboseLevel: "off",
+      isNewSession: false,
+      blockStreamingEnabled: false,
+      resolvedBlockStreamingBreak: "message_end",
+      shouldInjectGroupIntro: false,
+      typingMode: "instant",
+    });
+
+    expect(result).toMatchObject({
+      mediaUrl: audioPath,
+      mediaUrls: [audioPath],
     });
   });
 });

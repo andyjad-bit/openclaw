@@ -2,10 +2,15 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ensureSandboxWorkspaceForSession = vi.hoisted(() => vi.fn());
+const resolvePreferredOpenClawTmpDir = vi.hoisted(() => vi.fn(() => "/tmp/openclaw"));
 const saveMediaSource = vi.hoisted(() => vi.fn());
 
 vi.mock("../../agents/sandbox.js", () => ({
   ensureSandboxWorkspaceForSession,
+}));
+
+vi.mock("../../infra/tmp-openclaw-dir.js", () => ({
+  resolvePreferredOpenClawTmpDir,
 }));
 
 vi.mock("../../media/store.js", () => ({
@@ -17,6 +22,7 @@ import { createReplyMediaPathNormalizer } from "./reply-media-paths.js";
 describe("createReplyMediaPathNormalizer", () => {
   beforeEach(() => {
     ensureSandboxWorkspaceForSession.mockReset().mockResolvedValue(null);
+    resolvePreferredOpenClawTmpDir.mockReset().mockReturnValue("/tmp/openclaw");
     saveMediaSource.mockReset();
     vi.unstubAllEnvs();
   });
@@ -125,6 +131,44 @@ describe("createReplyMediaPathNormalizer", () => {
     expect(result).toMatchObject({
       mediaUrl: "/Users/peter/.openclaw/media/tool-image-generation/generated.png",
       mediaUrls: ["/Users/peter/.openclaw/media/tool-image-generation/generated.png"],
+    });
+    expect(saveMediaSource).not.toHaveBeenCalled();
+  });
+
+  it("keeps TTS media under the OpenClaw tmp root", async () => {
+    resolvePreferredOpenClawTmpDir.mockReturnValue("/tmp/openclaw-501");
+    const normalize = createReplyMediaPathNormalizer({
+      cfg: {},
+      sessionKey: "session-key",
+      workspaceDir: "/tmp/agent-workspace",
+    });
+
+    const result = await normalize({
+      mediaUrls: ["/tmp/openclaw-501/tts-q1w2e3/voice-1713042154000.opus"],
+    });
+
+    expect(result).toMatchObject({
+      mediaUrl: "/tmp/openclaw-501/tts-q1w2e3/voice-1713042154000.opus",
+      mediaUrls: ["/tmp/openclaw-501/tts-q1w2e3/voice-1713042154000.opus"],
+    });
+    expect(saveMediaSource).not.toHaveBeenCalled();
+  });
+
+  it("keeps non-media temp artifacts under the OpenClaw tmp root blocked", async () => {
+    resolvePreferredOpenClawTmpDir.mockReturnValue("/tmp/openclaw-501");
+    const normalize = createReplyMediaPathNormalizer({
+      cfg: {},
+      sessionKey: "session-key",
+      workspaceDir: "/tmp/agent-workspace",
+    });
+
+    const result = await normalize({
+      mediaUrls: ["/tmp/openclaw-501/openclaw-cli-system-prompt-123/prompt.txt"],
+    });
+
+    expect(result).toMatchObject({
+      mediaUrl: undefined,
+      mediaUrls: undefined,
     });
     expect(saveMediaSource).not.toHaveBeenCalled();
   });

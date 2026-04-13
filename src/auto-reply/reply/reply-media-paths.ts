@@ -7,6 +7,7 @@ import { ensureSandboxWorkspaceForSession } from "../../agents/sandbox.js";
 import { resolveEffectiveToolFsWorkspaceOnly } from "../../agents/tool-fs-policy.js";
 import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { logVerbose } from "../../globals.js";
+import { resolvePreferredOpenClawTmpDir } from "../../infra/tmp-openclaw-dir.js";
 import { saveMediaSource } from "../../media/store.js";
 import { resolveConfigDir } from "../../utils.js";
 import type { ReplyPayload } from "../types.js";
@@ -18,6 +19,7 @@ const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 const HAS_FILE_EXT_RE = /\.\w{1,10}$/;
 const AGENT_STATE_MEDIA_DIRNAME = path.join(".openclaw", "media");
 const MANAGED_GLOBAL_MEDIA_SUBDIRS = new Set(["outbound"]);
+let cachedPreferredOpenClawTmpDir: string | null | undefined;
 
 function isPathInside(root: string, candidate: string): boolean {
   const relative = path.relative(path.resolve(root), path.resolve(candidate));
@@ -34,12 +36,49 @@ function isManagedGlobalReplyMediaPath(candidate: string): boolean {
   return MANAGED_GLOBAL_MEDIA_SUBDIRS.has(firstSegment) || firstSegment.startsWith("tool-");
 }
 
+function resolveCachedPreferredOpenClawTmpDir(candidate?: string): string | undefined {
+  if (
+    cachedPreferredOpenClawTmpDir !== undefined &&
+    (!candidate ||
+      !cachedPreferredOpenClawTmpDir ||
+      isPathInside(cachedPreferredOpenClawTmpDir, candidate))
+  ) {
+    return cachedPreferredOpenClawTmpDir ?? undefined;
+  }
+  try {
+    cachedPreferredOpenClawTmpDir = resolvePreferredOpenClawTmpDir();
+  } catch {
+    cachedPreferredOpenClawTmpDir = null;
+  }
+  return cachedPreferredOpenClawTmpDir ?? undefined;
+}
+
+function isPreferredOpenClawTtsReplyMediaPath(candidate: string): boolean {
+  const tmpRoot = resolveCachedPreferredOpenClawTmpDir(candidate);
+  if (!tmpRoot) {
+    return false;
+  }
+  const relative = path.relative(path.resolve(tmpRoot), path.resolve(candidate));
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+    return false;
+  }
+  const segments = relative.split(path.sep).filter(Boolean);
+  if (segments.length !== 2) {
+    return false;
+  }
+  // Keep this narrow: the OpenClaw tmp root also stores non-media artifacts.
+  return segments[0]?.startsWith("tts-") && segments[1]?.startsWith("voice-");
+}
+
 function isAllowedAbsoluteReplyMediaPath(params: {
   candidate: string;
   workspaceDir: string;
   sandboxRoot?: string;
 }): boolean {
   if (isManagedGlobalReplyMediaPath(params.candidate)) {
+    return true;
+  }
+  if (isPreferredOpenClawTtsReplyMediaPath(params.candidate)) {
     return true;
   }
   const volatileRoots = [params.workspaceDir, params.sandboxRoot]
