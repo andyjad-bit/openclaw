@@ -148,7 +148,7 @@ export function createBlockReplyDeliveryHandler(params: {
       // immediately and let the assistant's final text arrive through the normal
       // final-reply path.
       const strippedPayload = { ...blockPayload, text: undefined };
-      params.directlySentBlockKeys.add(createBlockReplyContentKey(strippedPayload));
+      params.directlySentBlockKeys.add(createBlockReplyContentKey(blockPayload));
       await params.onBlockReply(strippedPayload);
     }
     // When streaming is disabled entirely, text-only blocks are accumulated in final text.
