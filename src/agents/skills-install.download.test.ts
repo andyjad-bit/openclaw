@@ -303,6 +303,136 @@ describe("installDownloadSpec extraction safety", () => {
       expect(await fileExists(path.join(outsideRoot, "runtime", "payload.bin"))).toBe(false);
     },
   );
+
+  it.runIf(process.platform !== "win32")(
+    "fails closed before streaming when default targetDir root is rebound during download",
+    async () => {
+      const entry = buildEntry("base-rebind-default-target");
+      const safeRoot = resolveSkillToolsRootDir(entry);
+      const outsideRoot = path.join(workspaceDir, "outside-root-default-target");
+      await fs.mkdir(path.join(outsideRoot, ".openclaw-download-staging"), { recursive: true });
+
+      let streamPulls = 0;
+      fetchWithSsrFGuardMock.mockImplementation(async () => {
+        const reboundRoot = `${safeRoot}-rebound`;
+        await fs.rename(safeRoot, reboundRoot);
+        await fs.symlink(outsideRoot, safeRoot);
+        return {
+          response: new Response(
+            new ReadableStream({
+              pull(controller) {
+                streamPulls += 1;
+                controller.enqueue(new Uint8Array(Buffer.from("payload")));
+                controller.close();
+              },
+            }),
+            { status: 200 },
+          ),
+          release: async () => undefined,
+        };
+      });
+
+      const result = await installDownloadSpec({
+        entry,
+        spec: {
+          kind: "download",
+          id: "dl",
+          url: "https://example.invalid/payload.bin",
+          extract: false,
+        },
+        timeoutMs: 30_000,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.stderr.toLowerCase()).toContain("directory changed during install");
+      expect(streamPulls).toBe(0);
+      expect(await fileExists(path.join(outsideRoot, "payload.bin"))).toBe(false);
+    },
+  );
+
+  it.runIf(process.platform !== "win32")(
+    "fails closed when targetDir is replaced with a different directory inode during download",
+    async () => {
+      const entry = buildEntry("targetdir-inode-rebind");
+      const targetDir = path.join(resolveSkillToolsRootDir(entry), "runtime");
+      await fs.mkdir(targetDir, { recursive: true });
+
+      fetchWithSsrFGuardMock.mockResolvedValue({
+        response: new Response(
+          new ReadableStream({
+            async start(controller) {
+              controller.enqueue(new Uint8Array(Buffer.from("payload")));
+              const reboundTargetDir = `${targetDir}-rebound`;
+              await fs.rename(targetDir, reboundTargetDir);
+              await fs.mkdir(targetDir, { recursive: true });
+              controller.close();
+            },
+          }),
+          { status: 200 },
+        ),
+        release: async () => undefined,
+      });
+
+      const result = await installDownloadSpec({
+        entry,
+        spec: {
+          kind: "download",
+          id: "dl",
+          url: "https://example.invalid/payload.bin",
+          extract: false,
+          targetDir: "runtime",
+        },
+        timeoutMs: 30_000,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.stderr.toLowerCase()).toContain("directory changed during install");
+      expect(await fileExists(path.join(targetDir, "payload.bin"))).toBe(false);
+    },
+  );
+
+  it.runIf(process.platform !== "win32")(
+    "fails closed when targetDir is rebound to a symlink before the final copy",
+    async () => {
+      const entry = buildEntry("targetdir-symlink-rebind");
+      const targetDir = path.join(resolveSkillToolsRootDir(entry), "runtime");
+      const outsideRoot = path.join(workspaceDir, "targetdir-symlink-outside");
+      await fs.mkdir(targetDir, { recursive: true });
+      await fs.mkdir(outsideRoot, { recursive: true });
+
+      fetchWithSsrFGuardMock.mockResolvedValue({
+        response: new Response(
+          new ReadableStream({
+            async start(controller) {
+              controller.enqueue(new Uint8Array(Buffer.from("payload")));
+              const reboundTargetDir = `${targetDir}-rebound`;
+              await fs.rename(targetDir, reboundTargetDir);
+              await fs.symlink(outsideRoot, targetDir);
+              controller.close();
+            },
+          }),
+          { status: 200 },
+        ),
+        release: async () => undefined,
+      });
+
+      const result = await installDownloadSpec({
+        entry,
+        spec: {
+          kind: "download",
+          id: "dl",
+          url: "https://example.invalid/payload.bin",
+          extract: false,
+          targetDir: "runtime",
+        },
+        timeoutMs: 30_000,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.stderr.toLowerCase()).toContain("directory changed during install");
+      expect(await fileExists(path.join(outsideRoot, "payload.bin"))).toBe(false);
+    },
+  );
 });
 
 describe("installDownloadSpec extraction safety (tar.bz2)", () => {
@@ -436,6 +566,92 @@ describe("installDownloadSpec extraction safety (tar.bz2)", () => {
       .some((call) => (call[0] as string[])[1] === "xf");
     expect(extractionAttempted).toBe(false);
   });
+
+  it.runIf(process.platform !== "win32")(
+    "fails closed when targetDir is replaced before tar.bz2 staging extraction",
+    async () => {
+      const entry = buildEntry("tbz2-pre-stage-rebind");
+      const targetDir = path.join(resolveSkillToolsRootDir(entry), "target");
+      let extractionAttempted = false;
+
+      mockArchiveResponse(new Uint8Array([1, 2, 3]));
+
+      runCommandWithTimeoutMock.mockImplementation(async (...argv: unknown[]) => {
+        const cmd = (argv[0] ?? []) as string[];
+        if (cmd[0] === "tar" && cmd[1] === "tf") {
+          return runCommandResult({ stdout: "package/hello.txt\n" });
+        }
+        if (cmd[0] === "tar" && cmd[1] === "tvf") {
+          const reboundTargetDir = `${targetDir}-rebound`;
+          await fs.rename(targetDir, reboundTargetDir);
+          await fs.mkdir(targetDir, { recursive: true });
+          return runCommandResult({
+            stdout: "-rw-r--r--  0 0 0 0 Jan  1 00:00 package/hello.txt\n",
+          });
+        }
+        if (cmd[0] === "tar" && cmd[1] === "xf") {
+          extractionAttempted = true;
+          return runCommandResult({ stdout: "ok" });
+        }
+        return runCommandResult();
+      });
+
+      const result = await installDownloadSkill({
+        name: "tbz2-pre-stage-rebind",
+        url: "https://example.invalid/good.tbz2",
+        archive: "tar.bz2",
+        targetDir,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.stderr.toLowerCase()).toContain("directory changed during install");
+      expect(extractionAttempted).toBe(false);
+    },
+  );
+
+  it.runIf(process.platform !== "win32")(
+    "fails closed when targetDir is replaced between tar.bz2 extract and merge",
+    async () => {
+      const entry = buildEntry("tbz2-before-merge-rebind");
+      const targetDir = path.join(resolveSkillToolsRootDir(entry), "target");
+
+      mockArchiveResponse(new Uint8Array([1, 2, 3]));
+
+      runCommandWithTimeoutMock.mockImplementation(async (...argv: unknown[]) => {
+        const cmd = (argv[0] ?? []) as string[];
+        if (cmd[0] === "tar" && cmd[1] === "tf") {
+          return runCommandResult({ stdout: "package/hello.txt\n" });
+        }
+        if (cmd[0] === "tar" && cmd[1] === "tvf") {
+          return runCommandResult({
+            stdout: "-rw-r--r--  0 0 0 0 Jan  1 00:00 package/hello.txt\n",
+          });
+        }
+        if (cmd[0] === "tar" && cmd[1] === "xf") {
+          const stagingDir = cmd[cmd.indexOf("-C") + 1] ?? "";
+          await fs.mkdir(path.join(stagingDir, "package"), { recursive: true });
+          await fs.writeFile(path.join(stagingDir, "package", "hello.txt"), "hi", "utf-8");
+
+          const reboundTargetDir = `${targetDir}-rebound`;
+          await fs.rename(targetDir, reboundTargetDir);
+          await fs.mkdir(targetDir, { recursive: true });
+          return runCommandResult({ stdout: "ok" });
+        }
+        return runCommandResult();
+      });
+
+      const result = await installDownloadSkill({
+        name: "tbz2-before-merge-rebind",
+        url: "https://example.invalid/good.tbz2",
+        archive: "tar.bz2",
+        targetDir,
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.stderr.toLowerCase()).toContain("directory changed during install");
+      expect(await fileExists(path.join(targetDir, "package", "hello.txt"))).toBe(false);
+    },
+  );
 
   it("rejects tar.bz2 entries that traverse pre-existing targetDir symlinks", async () => {
     const entry = buildEntry("tbz2-targetdir-symlink");

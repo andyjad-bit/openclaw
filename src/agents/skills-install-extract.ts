@@ -113,10 +113,18 @@ async function extractTarBz2WithStaging(params: {
   destinationRealDir: string;
   stripComponents: number;
   timeoutMs: number;
+  validateDestination?: () => Promise<void>;
 }): Promise<ArchiveExtractResult> {
+  if (params.validateDestination) {
+    await params.validateDestination();
+  }
+
   return await withStagedArchiveDestination({
     destinationRealDir: params.destinationRealDir,
     run: async (stagingDir) => {
+      if (params.validateDestination) {
+        await params.validateDestination();
+      }
       const extractResult = await runCommandWithTimeout(
         buildTarExtractArgv({
           archivePath: params.archivePath,
@@ -132,6 +140,7 @@ async function extractTarBz2WithStaging(params: {
         sourceDir: stagingDir,
         destinationDir: params.destinationRealDir,
         destinationRealDir: params.destinationRealDir,
+        beforeEachDestinationWrite: params.validateDestination,
       });
       return extractResult;
     },
@@ -144,14 +153,20 @@ export async function extractArchive(params: {
   targetDir: string;
   stripComponents?: number;
   timeoutMs: number;
+  validateTargetDir?: () => Promise<void>;
 }): Promise<ArchiveExtractResult> {
-  const { archivePath, archiveType, targetDir, stripComponents, timeoutMs } = params;
+  const { archivePath, archiveType, targetDir, stripComponents, timeoutMs, validateTargetDir } =
+    params;
   const strip =
     typeof stripComponents === "number" && Number.isFinite(stripComponents)
       ? Math.max(0, Math.floor(stripComponents))
       : 0;
 
   try {
+    if (validateTargetDir) {
+      await validateTargetDir();
+    }
+
     if (archiveType === "zip") {
       await extractArchiveSafe({
         archivePath,
@@ -159,6 +174,7 @@ export async function extractArchive(params: {
         timeoutMs,
         kind: "zip",
         stripComponents: strip,
+        beforeWriteToDestination: validateTargetDir,
       });
       return { stdout: "", stderr: "", code: 0 };
     }
@@ -171,6 +187,7 @@ export async function extractArchive(params: {
         kind: "tar",
         stripComponents: strip,
         tarGzip: true,
+        beforeWriteToDestination: validateTargetDir,
       });
       return { stdout: "", stderr: "", code: 0 };
     }
@@ -223,6 +240,7 @@ export async function extractArchive(params: {
         destinationRealDir,
         stripComponents: strip,
         timeoutMs,
+        validateDestination: validateTargetDir,
       });
     }
 
