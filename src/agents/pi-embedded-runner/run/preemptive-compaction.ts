@@ -9,8 +9,20 @@ export const PREEMPTIVE_OVERFLOW_ERROR_TEXT =
 
 const ESTIMATED_CHARS_PER_TOKEN = 4;
 const TRUNCATION_ROUTE_BUFFER_TOKENS = 512;
-const MIN_PROMPT_BUDGET_TOKENS = 8_000;
-const MIN_PROMPT_BUDGET_RATIO = 0.5;
+/**
+ * Absolute minimum prompt budget in tokens.  When the context window is
+ * large enough that `contextTokenBudget * MIN_PROMPT_BUDGET_RATIO` exceeds
+ * this value, this absolute floor takes precedence.  Exported so the
+ * settings layer can mirror the exact same formula.
+ */
+export const MIN_PROMPT_BUDGET_TOKENS = 8_000;
+/**
+ * Minimum share of the context window that must remain available for prompt
+ * content after reserve tokens are subtracted.  Also used by the settings
+ * layer (`pi-settings.ts`) to cap the reserve-token floor so the two layers
+ * stay in sync.
+ */
+export const MIN_PROMPT_BUDGET_RATIO = 0.5;
 
 export type { PreemptiveCompactionRoute } from "./preemptive-compaction.types.js";
 
