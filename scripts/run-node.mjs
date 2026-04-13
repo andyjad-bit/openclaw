@@ -19,6 +19,10 @@ const runNodeConfigFiles = ["tsconfig.json", "package.json", "tsdown.config.ts"]
 export const runNodeWatchedPaths = [...runNodeSourceRoots, ...runNodeConfigFiles];
 const extensionSourceFilePattern = /\.(?:[cm]?[jt]sx?)$/;
 const extensionRestartMetadataFiles = new Set(["openclaw.plugin.json", "package.json"]);
+const generatedSourceAdjunctPaths = new Set([
+  "src/canvas-host/a2ui/a2ui.bundle.js",
+  "src/canvas-host/a2ui/.bundle.hash",
+]);
 
 const normalizePath = (filePath) => String(filePath ?? "").replaceAll("\\", "/");
 
@@ -38,6 +42,9 @@ const isBuildRelevantSourcePath = (relativePath) => {
 
 export const isBuildRelevantRunNodePath = (repoPath) => {
   const normalizedPath = normalizePath(repoPath).replace(/^\.\/+/, "");
+  if (generatedSourceAdjunctPaths.has(normalizedPath)) {
+    return false;
+  }
   if (runNodeConfigFiles.includes(normalizedPath)) {
     return true;
   }
@@ -60,6 +67,9 @@ const isRestartRelevantExtensionPath = (relativePath) => {
 
 export const isRestartRelevantRunNodePath = (repoPath) => {
   const normalizedPath = normalizePath(repoPath).replace(/^\.\/+/, "");
+  if (generatedSourceAdjunctPaths.has(normalizedPath)) {
+    return false;
+  }
   if (runNodeConfigFiles.includes(normalizedPath)) {
     return true;
   }
